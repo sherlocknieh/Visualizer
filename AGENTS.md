@@ -1,0 +1,39 @@
+# 可视化实验室（Visualizer）
+
+纯静态前端演示仓库：每页一个自包含 HTML（内联 CSS/JS），无构建、无依赖、无测试。`Canvas/heap.html`（DOM + CSS 过渡）与 `SVG/heapsvg.html`（SVG + transform）是同一个最大堆可视化的两种渲染实现。
+
+## 文档地图与记忆落点（自动执行，不需要用户提醒）
+
+| 要知道什么 / 发生了什么 | 去哪里 | 判据 |
+| --- | --- | --- |
+| 新增页面或功能 | `docs/features/<页面>.md` | 首次记录时创建；含日期、需求、实现要点与文件 |
+| 行为与机制（布局公式、上浮/下沉、动画时序） | `docs/features/heap.md` | 首次记录时创建；讲清现状逻辑 |
+| 用户说法 → 代码位置 | `docs/keyword-index.md` | 首次记录时创建；说法 → 文件:锚点 |
+| 架构取舍（为何两版并存） | `docs/decisions/NNNN-<主题>.md` | 首次产生取舍时创建；背景、选项、结论、影响 |
+| 已知坑与噪声 | `docs/known-issues.md` | 首次记录时创建；现象、原因、规避方式 |
+
+- 只记现状：行为变化直接改写原条目，不留变更史。
+- 代码与文档在同一轮完成，不攒到以后。
+- 删除功能就删对应文档，不写没有事实支撑的文档。
+
+## 开工流程
+
+1. **定位**：两版共用同一套堆逻辑；改动行为时先判断是否需要同步改两个页面。
+2. **核对约定**：页面保持单文件自包含，不引入外部库、构建步骤或跨文件依赖；配色与尺寸沿用文件内 `:root` 变量。
+3. **实现**：取最小完整集，能改现有页面就不新建文件。
+4. **验证**：跑「验证」里的命令，结果如实报告，不跳过失败项。
+5. **记录**：按「文档地图与记忆落点」更新文档。
+6. **提交**：改动到量就提交，工作区保持干净。
+
+## 验证
+
+| 改动范围 | 命令 |
+| --- | --- |
+| 内联 JS 语法 | `cd /home/who/项目/dev-projects/Visualizer && for f in Canvas/heap.html SVG/heapsvg.html; do sed -n '/<script>/,/<\/script>/p' "$f" \| sed '1d;$d' > /tmp/check.js && node --check /tmp/check.js && echo "OK: $f"; done; rm -f /tmp/check.js` |
+| 视觉与交互 | `cd /home/who/项目/dev-projects/Visualizer && python3 -m http.server 8000`，浏览器访问 `/Canvas/heap.html`、`/SVG/heapsvg.html`（开浏览器前先问用户） |
+
+基线：语法检查本已通过；仓库无单元测试与 lint。
+
+## 维护
+
+页面分工、目录或校验方式变化时同步更新本文件。
