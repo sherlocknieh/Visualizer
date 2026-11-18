@@ -8,8 +8,8 @@
         :root {
             --bg-color: #f8f9fa;
             --panel-bg: #1d232b;
-            --seg-on: #4db3ff;
-            --seg-off: #2b333d;
+            --digit-on: #4db3ff;
+            --digit-glow: rgba(77, 179, 255, .45);
             --accent: #3498db;
             --text-muted: #8b95a1;
         }
@@ -28,7 +28,7 @@
             color: #2c3e50;
             font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         }
-        /* 「页面标题」：小号灰字，把视觉让给数码管 */
+        /* 「页面标题」：小号灰字，把视觉让给数字滚轮 */
         h1 {
             margin: 0;
             font-size: 1.05rem;
@@ -36,29 +36,47 @@
             letter-spacing: .08em;
             color: var(--text-muted);
         }
-        /* 「数码管显示面板」：深色底衬托段辉光，四根管横向排列 */
+        /* 「转盘面板」：深色底衬托数字辉光，四个滚轮横向排列 */
         .display {
             display: flex;
-            gap: clamp(10px, 2.4vw, 20px);
+            gap: clamp(6px, 1.6vw, 14px);
             padding: clamp(16px, 4vw, 28px);
             border-radius: 18px;
             background: var(--panel-bg);
             box-shadow: 0 18px 40px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .06);
         }
-        /* 「单根数码管」：宽度随屏幕伸缩，aspect-ratio 保持管形 */
-        .digit {
-            display: block;
-            width: clamp(44px, 15vw, 88px);
-            aspect-ratio: 54 / 92;
+        /* 「数字滚轮」：窗口只露出一格数字，圆柱高光加上下淡出做出转盘质感 */
+        .reel {
+            --cell: clamp(56px, 17vw, 92px);
+            position: relative;
+            width: clamp(40px, 12vw, 64px);
+            height: var(--cell);
+            overflow: hidden;
+            border-radius: 10px;
+            background: linear-gradient(to bottom, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015) 50%, rgba(0, 0, 0, .25));
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 76%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 76%, transparent 100%);
         }
-        /* 「数码管段」：默认暗色，render() 点亮时加 on 类并开辉光 */
-        .seg {
-            fill: var(--seg-off);
-            transition: fill .15s ease, filter .15s ease;
+        /* 「数字轨道」：0–9 重复多份排成竖列，--pos 是累积格位，改它即触发过渡滚动 */
+        .track {
+            display: flex;
+            flex-direction: column;
+            transform: translateY(calc(var(--pos, 0) * var(--cell) * -1));
+            transition: transform .28s cubic-bezier(.25, .8, .3, 1);
         }
-        .seg.on {
-            fill: var(--seg-on);
-            filter: drop-shadow(0 0 6px rgba(77, 179, 255, .55));
+        /* 「轨道上的单个数字」：占满一格，数字横向居中 */
+        .cell {
+            height: var(--cell);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: calc(var(--cell) * .62);
+            font-weight: 600;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            color: var(--digit-on);
+            text-shadow: 0 0 14px var(--digit-glow);
         }
         /* 「按钮组」：减一、归零、加一三键横向排列 */
         .controls { display: flex; gap: 14px; }
@@ -109,7 +127,7 @@
     <!-- 「页面标题」 -->
     <h1>4 位十进制计数器</h1>
 
-    <!-- 「数码管显示区」：4 根七段数码管由脚本生成，role=status 播报读数 -->
+    <!-- 「数字滚轮区」：4 个滚轮窗口由脚本生成，role=status 播报读数 -->
     <div class="display" id="display" role="status" aria-label="当前计数 0000"></div>
 
     <!-- 「按钮组」：减一、归零、加一 -->
@@ -123,62 +141,84 @@
     <p class="hint"><kbd>↑</kbd> / <kbd>↓</kbd> 步进，<kbd>R</kbd> 归零 · 长按按钮连续计数</p>
 
 <script>
-    // 「数码管显示区」数字映射：每个数字点亮 a–g 中的哪些段
-    const DIGIT_SEGMENTS = {
-        '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg',
-        '5': 'acdfg', '6': 'acdefg', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg',
-    };
-    // 「数码管显示区」段形状：每段的多边形顶点，坐标位于 54×92 视口内，与 .digit 的 viewBox 对应
-    const SEGMENT_SHAPES = {
-        a: '15,2 39,2 46,5.5 39,9 15,9 8,5.5',
-        b: '45,16 48.5,9 52,16 52,35.5 48.5,42.5 45,35.5',
-        c: '45,56.5 48.5,49.5 52,56.5 52,76 48.5,83 45,76',
-        d: '15,83 39,83 46,86.5 39,90 15,90 8,86.5',
-        e: '2,56.5 5.5,49.5 9,56.5 9,76 5.5,83 2,76',
-        f: '2,16 5.5,9 9,16 9,35.5 5.5,42.5 2,35.5',
-        g: '15,42.5 39,42.5 46,46 39,49.5 15,49.5 8,46',
-    };
-
+    // 「数字滚轮区」数字带：每位铺 0–9 重复 COPIES 份，双向滚动时不必反向回卷
     const DIGITS = 4;
-    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const COPIES = 5;
+    const BAND_LENGTH = COPIES * 10;
+    const BASE_POS = 20;                  // 起始格位落在中间那份的 0 上，两侧留足回卷余量
+    const SAFE_MIN = 10;                  // 允许滚动的最上格位
+    const SAFE_MAX = BAND_LENGTH - 11;    // 允许滚动的最下格位
+
     let value = 0;
     const display = document.getElementById('display');
-    const segmentsByDigit = [];
+    const tracks = [];      // 每位数字轨道元素
+    const positions = [];   // 每位累积格位，记录滚动历史，回卷时整体 ±10 保持等价
+    const shown = [];       // 每位当前显示的数字
 
-    // 「数码管显示区」搭建：生成 4 根数码管，每根含 7 个段，供 render 按数字直接开关
+    // 「数字滚轮区」搭建：生成 4 个窗口，每个窗口内铺 0–9 重复 5 份的竖排数字带
     for (let i = 0; i < DIGITS; i++) {
-        const svg = document.createElementNS(SVG_NS, 'svg');
-        svg.setAttribute('class', 'digit');
-        svg.setAttribute('viewBox', '0 0 54 92');
-        svg.setAttribute('aria-hidden', 'true');
-        const segments = {};
-        for (const name of 'abcdefg') {
-            const polygon = document.createElementNS(SVG_NS, 'polygon');
-            polygon.setAttribute('class', 'seg');
-            polygon.setAttribute('points', SEGMENT_SHAPES[name]);
-            svg.appendChild(polygon);
-            segments[name] = polygon;
+        const reel = document.createElement('div');
+        reel.className = 'reel';
+        reel.setAttribute('aria-hidden', 'true');
+        const track = document.createElement('div');
+        track.className = 'track';
+        track.style.setProperty('--pos', BASE_POS);
+        for (let copy = 0; copy < COPIES; copy++) {
+            for (let d = 0; d < 10; d++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.textContent = d;
+                track.appendChild(cell);
+            }
         }
-        display.appendChild(svg);
-        segmentsByDigit.push(segments);
+        reel.appendChild(track);
+        display.appendChild(reel);
+        tracks.push(track);
+        positions.push(BASE_POS);
+        shown.push(0);
     }
 
-    // 「数码管显示区」刷新：把 value 补零成 4 位写进数码管，并同步无障碍读数
-    function render() {
+    // 「数字滚轮区」落位：animate 为假时先关过渡再跳位，用于带子回卷
+    function place(i, animate) {
+        const track = tracks[i];
+        if (!animate) track.style.transition = 'none';
+        track.style.setProperty('--pos', positions[i]);
+        if (!animate) {
+            void track.offsetHeight;   // 强制重排，让下一次改格位重新走过渡
+            track.style.transition = '';
+        }
+    }
+
+    // 「数字滚轮区」滚动一位：step 为 +1 数字向上、-1 数字向下；接近带子端点先无动画跳到等价格位
+    function roll(i, target, step) {
+        let next = positions[i] + step;
+        if (next < SAFE_MIN || next > SAFE_MAX) {
+            positions[i] += next < SAFE_MIN ? 10 : -10;
+            place(i, false);
+            next = positions[i] + step;
+        }
+        positions[i] = next;
+        place(i, true);
+        shown[i] = target;
+    }
+
+    // 「数字滚轮区」刷新：把 value 补零成 4 位，只让数字变了的位滚动；direction 为本次步进方向
+    function render(direction = 0) {
         const text = String(value).padStart(DIGITS, '0');
-        text.split('').forEach((char, i) => {
-            const lit = DIGIT_SEGMENTS[char];
-            for (const [name, segment] of Object.entries(segmentsByDigit[i])) {
-                segment.classList.toggle('on', lit.includes(name));
-            }
-        });
+        for (let i = 0; i < DIGITS; i++) {
+            const target = Number(text[i]);
+            if (target === shown[i]) continue;
+            // 无方向（归零）时走最短路径，避免绕大半圈
+            const forward = (target - shown[i] + 10) % 10;
+            roll(i, target, direction || (forward <= 5 ? forward : forward - 10));
+        }
         display.setAttribute('aria-label', `当前计数 ${text}`);
     }
 
-    // 「加一按钮」「减一按钮」「键盘方向键」共用的计数入口：在 0000–9999 之间回绕
+    // 「加一按钮」「减一按钮」「键盘方向键」共用的计数入口：在 0000–9999 之间回绕，并把步进方向交给滚轮
     function step(delta) {
         value = (value + delta + 10000) % 10000;
-        render();
+        render(delta);
     }
 
     // 「归零按钮」「R 键」共用：计数清零
