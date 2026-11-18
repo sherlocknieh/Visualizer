@@ -1,6 +1,3 @@
-# 可视化实验室
+# visualizer 离散图形可视化实验室
 
-堆可视化工具：
-
-- [SVG 版](./SVG/heapsvg.html)
-- [Canvas 版](./Canvas/heap.html)
+树, 图, 网格, 等离散图形的可视化实验室。

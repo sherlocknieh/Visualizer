@@ -1,0 +1,21 @@
+{
+  "name": "visualizer",
+  "version": "0.0.1",
+  "type": "module",
+  "packageManager": "nub@0.11.1",
+  "devEngines": {
+    "packageManager": {
+      "name": "nub",
+      "version": "^0.11.1",
+      "onFail": "ignore"
+    }
+  },
+  "scripts": {
+    "start": "nub index.ts"
+  },
+  "devDependencies": {
+    "@nubjs/types": ">=0.4.13 <=0.11.1",
+    "@types/node": "^26",
+    "typescript": "^7"
+  }
+}
