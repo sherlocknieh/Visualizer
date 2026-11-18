@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>SVG 堆结构可视化</title>
     <style>
+        /* 「配色变量」：节点、连线、高亮与移动中的颜色 */
         :root {
             --bg-color: #f8f9fa;
             --node-fill: #3498db;
@@ -12,55 +13,70 @@
             --highlight: #e74c3c;
             --moving: #2ecc71;
         }
+        /* 「页面布局」：标题、控制区、堆画布自上而下居中 */
         body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; background: var(--bg-color); margin: 0; padding: 20px; }
+        /* 「控制区」：数值输入框与插入/取出按钮 */
         .controls { margin-bottom: 20px; background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); display: flex; gap: 10px; }
+        /* 「数值输入框」：待插入节点的值 */
         input { width: 60px; padding: 8px; border: 2px solid #ddd; border-radius: 6px; text-align: center; font-size: 1.1em; }
+        /* 「控制区按钮」：插入、取出；动画期间整体禁用置灰 */
         button { padding: 8px 18px; cursor: pointer; border: none; border-radius: 6px; background: var(--node-fill); color: white; font-weight: bold; transition: 0.2s; }
         button:hover { filter: brightness(1.1); }
         button:disabled { background: #ccc; cursor: not-allowed; }
         
+        /* 「堆画布」：白色卡片，承载节点连线与圆圈 */
         svg {
             background: white;
             border-radius: 12px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.1);
             user-select: none;
         }
-        /* 动画过渡效果 */
+        /* 「节点组」：transform 过渡，承载入场、移动与淡出 */
         .node-group { transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+        /* 「节点圆圈」：换色过渡，用于高亮与移动中标记 */
         circle { transition: fill 0.3s; stroke-width: 2; stroke: rgba(0,0,0,0.1); }
+        /* 「节点连线」：位置与颜色过渡，跟随节点重排 */
         line { stroke: var(--line-stroke); stroke-width: 3; stroke-linecap: round; transition: all 0.6s; }
     </style>
 </head>
 <body>
 
+    <!-- 「页面标题」 -->
     <h2>SVG 最大堆可视化</h2>
+    <!-- 「控制区」：输入数值后插入节点或取出堆顶 -->
     <div class="controls">
         <input type="number" id="valInput">
         <button id="pushBtn" onclick="handlePush()">插入 (Push)</button>
         <button id="popBtn" onclick="handlePop()">取出 (Pop)</button>
     </div>
 
+    <!-- 「堆画布」：lineGroup 画连线，nodeGroup 放节点 -->
     <svg id="heapSvg" width="800" height="500">
         <g id="lineGroup"></g>
         <g id="nodeGroup"></g>
     </svg>
 
 <script>
+    // 「堆画布」「控制区」元素引用：两个图层、画布与数值输入框
     const svg = document.getElementById('heapSvg');
     const lineGroup = document.getElementById('lineGroup');
     const nodeGroup = document.getElementById('nodeGroup');
     const inputEl = document.getElementById('valInput');
     
-    let heap = []; // 存储 {val, id}
+    // 「堆画布」状态：{val, id} 数组，下标即堆序；id 用来定位节点组
+    let heap = [];
     let nodeCounter = 0;
     const RADIUS = 22;
     const LEVEL_H = 80;
     const CANVAS_W = 800;
 
+    // 动画节拍：等 CSS 过渡跑完再推进下一步
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    // 「数值输入框」预填 10–99 的随机数，方便连续插入
     const setRandom = () => inputEl.value = Math.floor(Math.random() * 90) + 10;
     setRandom();
 
+    // 「堆画布」坐标：按层号与层内序号算出节点圆心
     function getCoords(index) {
         const level = Math.floor(Math.log2(index + 1));
         const pos = index - (Math.pow(2, level) - 1);
@@ -68,7 +84,7 @@
         return { x: step * pos + step / 2, y: level * LEVEL_H + 60 };
     }
 
-    // 绘制/更新所有连线
+    // 「节点连线」重绘：清空后按父子关系连接相邻两层
     function drawLines() {
         lineGroup.innerHTML = '';
         for (let i = 1; i < heap.length; i++) {
@@ -83,6 +99,7 @@
         }
     }
 
+    // 「节点圆圈」定位：把第 index 个节点组平移到堆序对应坐标
     function updateNodeView(index) {
         const nodeData = heap[index];
         const g = document.getElementById(`g-${nodeData.id}`);
@@ -90,6 +107,7 @@
         g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
     }
 
+    // 「节点圆圈」交换：互换堆序并高亮，等过渡结束再恢复配色
     async function swap(i, j) {
         [heap[i], heap[j]] = [heap[j], heap[i]];
         
@@ -107,6 +125,7 @@
         gJ.querySelector('circle').setAttribute('fill', 'var(--node-fill)');
     }
 
+    // 「插入按钮」：新节点入场后上浮到合适位置
     async function handlePush() {
         const val = parseInt(inputEl.value);
         if (isNaN(val)) return;
@@ -116,7 +135,7 @@
         const index = heap.length;
         heap.push({ val, id });
 
-        // 创建 SVG 节点组
+        // 「节点圆圈」+「节点数值」：新建节点组，放在末位并缩放到 0
         const pos = getCoords(index);
         const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
         g.id = `g-${id}`;
@@ -130,11 +149,11 @@
         nodeGroup.appendChild(g);
         drawLines();
 
-        // 入场动画
+        // 「节点圆圈」入场：放大到 1
         requestAnimationFrame(() => g.setAttribute("transform", `translate(${pos.x}, ${pos.y}) scale(1)`));
         await sleep(600);
 
-        // 上浮
+        // 「节点圆圈」上浮：与父节点比较，较大者上移
         let cur = heap.length - 1;
         while (cur > 0) {
             let p = Math.floor((cur - 1) / 2);
@@ -148,11 +167,12 @@
         document.querySelectorAll('button').forEach(b => b.disabled = false);
     }
 
+    // 「取出按钮」：堆顶淡出，尾节点移到堆顶后下沉
     async function handlePop() {
         if (heap.length === 0) return;
         document.querySelectorAll('button').forEach(b => b.disabled = true);
 
-        // 1. 堆顶淡出
+        // 1. 「节点圆圈」堆顶淡出并移除
         const topID = heap[0].id;
         const topG = document.getElementById(`g-${topID}`);
         topG.setAttribute("transform", topG.getAttribute("transform") + " scale(0)");
@@ -160,7 +180,7 @@
         topG.remove();
 
         if (heap.length > 1) {
-            // 2. 尾节点直接飞向堆顶
+            // 2. 「节点圆圈」尾节点飞向堆顶，用绿色标记移动中
             const lastNode = heap.pop();
             const lastG = document.getElementById(`g-${lastNode.id}`);
             
@@ -168,12 +188,13 @@
             
             lastG.querySelector('circle').setAttribute('fill', 'var(--moving)');
             updateNodeView(0); // 触发飞行动画
-            drawLines(); // 重新画线（断开旧尾部）
+            // 「节点连线」重绘，断开旧尾部的连线
+            drawLines();
 
             await sleep(600);
             lastG.querySelector('circle').setAttribute('fill', 'var(--node-fill)');
 
-            // 3. 下沉
+            // 3. 「节点圆圈」下沉：与较大子节点交换直到满足最大堆
             let cur = 0;
             while (true) {
                 let L = cur * 2 + 1, R = cur * 2 + 2, max = cur;
