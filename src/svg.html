@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SVG 无限网格坐标</title>
+<style>
+    /* 「配色变量」：深色画布、三级网格、坐标轴与节点卡片 */
+    :root {
+        --bg: #212121;
+        --grid-minor: #2f2f2f;
+        --grid-major: #363636;
+        --axis: #414141;
+        --label: #8f8f8f;
+        --hud-bg: rgba(38, 38, 38, 0.9);
+        --hud-border: #3a3a3a;
+        --hud-text: #8a8a8a;
+        --hud-strong: #e2e2e2;
+    }
+
+    /* 「页面布局」：铺满视口的深色画布，不出现滚动条 */
+    html, body { height: 100%; }
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: var(--bg);
+        font-family: "Inter", "SF Pro Text", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    /* 「网格画布」：接管滚轮与拖拽，触屏手势交给 pointer 事件 */
+    #canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: grab;
+        touch-action: none;
+    }
+    #canvas.panning { cursor: grabbing; }
+
+    /* 「网格线图层」：线宽用 non-scaling-stroke，缩放时始终 1px */
+    .grid-line,
+    .axis-line,
+    .axis-tick {
+        fill: none;
+        vector-effect: non-scaling-stroke;
+    }
+    .grid-line.minor { stroke: var(--grid-minor); stroke-width: 1; }
+    .grid-line.major { stroke: var(--grid-major); stroke-width: 1; }
+    .axis-line { stroke: var(--axis); stroke-width: 1; }
+    .axis-tick { stroke: var(--axis); stroke-width: 1; }
+
+    /* 「坐标刻度文字」：字号由脚本按缩放反向补偿，屏幕上恒为 12px */
+    .axis-label text {
+        fill: var(--label);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+        pointer-events: none;
+    }
+
+    /* 「节点卡片」：绿色渐变底、浅色描边与投影 */
+    .node-card {
+        fill: url(#nodeFill);
+        stroke: rgba(255, 255, 255, 0.14);
+        stroke-width: 1;
+    }
+    .node-title { fill: #ffffff; font-size: 15px; font-weight: 600; }
+    .node-subtitle { fill: rgba(255, 255, 255, 0.72); font-size: 11px; }
+
+    /* 「连接端口」：白底圆点，屏幕上恒定 20px 直径 */
+    .port-dot { fill: #ffffff; }
+    .port-count { fill: #1f1f1f; font-size: 9px; font-weight: 700; }
+
+    /* 「坐标读数」：左下角显示指针所在的世界坐标 */
+    .readout {
+        position: fixed;
+        left: 16px;
+        bottom: 16px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 8px 12px;
+        background: var(--hud-bg);
+        border: 1px solid var(--hud-border);
+        border-radius: 8px;
+        font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: var(--hud-text);
+        backdrop-filter: blur(6px);
+        pointer-events: none;
+    }
+    .readout b {
+        display: inline-block;
+        min-width: 34px;
+        color: var(--hud-strong);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* 「缩放控件」：缩小、复位/百分比、放大 */
+    .zoom-bar {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        display: flex;
+        align-items: center;
+        background: var(--hud-bg);
+        border: 1px solid var(--hud-border);
+        border-radius: 8px;
+        overflow: hidden;
+        backdrop-filter: blur(6px);
+    }
+    .zoom-bar button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: #c9c9c9;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        height: 32px;
+        min-width: 32px;
+        padding: 0 8px;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+    }
+    .zoom-bar button:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+    .zoom-bar button:focus-visible { outline: 1px solid #4a8f6b; outline-offset: -2px; }
+    #zoomReset { min-width: 54px; font-variant-numeric: tabular-nums; }
+    .zoom-bar button + button { border-left: 1px solid var(--hud-border); }
+
+    /* 「操作提示」：左上角淡色说明 */
+    .hint {
+        position: fixed;
+        left: 16px;
+        top: 14px;
+        font-size: 12px;
+        color: #6d6d6d;
+        letter-spacing: 0.02em;
+        pointer-events: none;
+    }
+</style>
+</head>
+<body>
+
+<!-- 「网格画布」：网格、刻度与节点都放在 world 图层内，统一平移缩放 -->
+<svg id="canvas" role="img" aria-label="可缩放网格坐标画布">
+    <defs>
+        <linearGradient id="nodeFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#117a48"/>
+            <stop offset="1" stop-color="#0e6b40"/>
+        </linearGradient>
+        <filter id="nodeShadow" x="-30%" y="-40%" width="160%" height="200%">
+            <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.35"/>
+        </filter>
+    </defs>
+
+    <g id="world">
+        <!-- 「网格线图层」：细网格、整数网格与坐标轴分层绘制 -->
+        <path id="minorGrid" class="grid-line minor"/>
+        <path id="majorGrid" class="grid-line major"/>
+        <path id="axisLines" class="axis-line"/>
+        <path id="axisTicks" class="axis-tick"/>
+        <g id="labelLayer" class="axis-label"></g>
+
+        <!-- 「节点卡片」：右边缘贴近原点，连接端口落在坐标原点 (0, 0) -->
+        <g id="nodeLayer">
+            <rect class="node-card" x="-232" y="-25" width="220" height="50" rx="10" filter="url(#nodeShadow)"/>
+            <text class="node-title" x="-218" y="-2">全部任务</text>
+            <text class="node-subtitle" x="-218" y="16">98 个任务</text>
+            <!-- 「连接端口」：scale 由脚本补偿，位置始终固定在原点 -->
+            <g id="port">
+                <circle class="port-dot" r="10"/>
+                <text class="port-count" y="0.32em" text-anchor="middle">5</text>
+            </g>
+        </g>
+    </g>
+</svg>
+
+<!-- 「坐标读数」：指针所在的世界坐标 -->
+<div class="readout" aria-live="off">
+    <span>x</span><b id="coordX">0</b>
+    <span>y</span><b id="coordY">0</b>
+</div>
+
+<!-- 「缩放控件」 -->
+<div class="zoom-bar">
+    <button type="button" id="zoomOut" aria-label="缩小">−</button>
+    <button type="button" id="zoomReset" title="复位视图到 100%">100%</button>
+    <button type="button" id="zoomIn" aria-label="放大">+</button>
+</div>
+
+<!-- 「操作提示」 -->
+<div class="hint">滚轮缩放 · 拖拽平移</div>
+
+<script>
+    // 「网格画布」元素引用：world 承载全部内容，其余为分层渲染目标
+    const svg = document.getElementById('canvas');
+    const world = document.getElementById('world');
+    const minorGrid = document.getElementById('minorGrid');
+    const majorGrid = document.getElementById('majorGrid');
+    const axisLines = document.getElementById('axisLines');
+    const axisTicks = document.getElementById('axisTicks');
+    const labelLayer = document.getElementById('labelLayer');
+    const port = document.getElementById('port');
+    const coordX = document.getElementById('coordX');
+    const coordY = document.getElementById('coordY');
+    const zoomLabel = document.getElementById('zoomReset');
+
+    const MIN_SCALE = 0.05;
+    const MAX_SCALE = 20;
+    const MINOR_PX = 40;   // 细网格在屏幕上的最小间距
+    const LABEL_PX = 160;  // 坐标文字在屏幕上的最小间距
+
+    // 「网格画布」视图状态：x/y 是原点在屏幕上的像素位置，k 是缩放倍率
+    const state = { x: 0, y: 0, k: 1, w: 0, h: 0 };
+    let hover = null;        // 指针最后一次位置，用于刷新坐标读数
+    let renderQueued = false;
+
+    // 从 1/2/5 × 10^n 里取不小于 min 的最小步长，缩放时网格密度保持稳定
+    function niceStep(min) {
+        const pow = 10 ** Math.floor(Math.log10(min));
+        const f = min / pow;
+        return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+    }
+
+    function isMultiple(value, step) {
+        const q = value / step;
+        return Math.abs(q - Math.round(q)) < 1e-6;
+    }
+
+    // 步长小于 1 时按需保留小数，并消掉 -0
+    function formatCoord(value, step) {
+        const digits = step >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(step)));
+        const text = value.toFixed(digits);
+        return /^-0(\.0+)?$/.test(text) ? text.slice(1) : text;
+    }
+
+    function updateReadout(px, py) {
+        coordX.textContent = Math.round((px - state.x) / state.k);
+        coordY.textContent = Math.round((py - state.y) / state.k);
+    }
+
+    // 「网格线图层」重绘：按可见世界矩形生成线与刻度，标签做反向缩放
+    function render() {
+        const { k, w, h } = state;
+        world.setAttribute('transform', `translate(${state.x} ${state.y}) scale(${k})`);
+        port.setAttribute('transform', `scale(${1 / k})`);
+
+        // 视口四角换算到世界坐标
+        const left = -state.x / k;
+        const right = (w - state.x) / k;
+        const top = -state.y / k;
+        const bottom = (h - state.y) / k;
+
+        const minor = niceStep(MINOR_PX / k);
+        const major = niceStep(LABEL_PX / k);
+        const round = (v) => v.toFixed(2);
+
+        // 细网格：跳过与整数网格重合的线，避免重复描边
+        let minorD = '';
+        let majorD = '';
+        for (let i = Math.ceil(left / minor); i * minor <= right; i++) {
+            if (i === 0) continue;
+            const x = i * minor;
+            if (isMultiple(x, major)) continue;
+            minorD += `M${round(x)} ${round(top)}V${round(bottom)}`;
+        }
+        for (let j = Math.ceil(top / minor); j * minor <= bottom; j++) {
+            if (j === 0) continue;
+            const y = j * minor;
+            if (isMultiple(y, major)) continue;
+            minorD += `M${round(left)} ${round(y)}H${round(right)}`;
+        }
+        // 整数网格：独立按 major 步长生成，步长不必是 minor 的整数倍
+        for (let i = Math.ceil(left / major); i * major <= right; i++) {
+            if (i === 0) continue;
+            majorD += `M${round(i * major)} ${round(top)}V${round(bottom)}`;
+        }
+        for (let j = Math.ceil(top / major); j * major <= bottom; j++) {
+            if (j === 0) continue;
+            majorD += `M${round(left)} ${round(j * major)}H${round(right)}`;
+        }
+        minorGrid.setAttribute('d', minorD);
+        majorGrid.setAttribute('d', majorD);
+
+        // 坐标轴：轴不在视口内就整段省略
+        const showX = top <= 0 && bottom >= 0;
+        const showY = left <= 0 && right >= 0;
+        axisLines.setAttribute('d', [
+            showX ? `M${round(left)} 0H${round(right)}` : '',
+            showY ? `M0 ${round(top)}V${round(bottom)}` : '',
+        ].join(''));
+
+        // 刻度与文字：字号、偏移、刻度长度都除以 k，屏幕上大小恒定
+        labelLayer.setAttribute('font-size', (12 / k).toFixed(3));
+        const tick = 5 / k;
+        const labelX = showX && state.y >= 16;   // 轴贴顶时上方文字会被裁掉
+        const labelY = showY && state.x >= 48;   // 轴贴左时左侧文字会被裁掉
+        let ticks = '';
+        let labels = '';
+        if (showX) {
+            for (let i = Math.ceil(left / major); i * major <= right; i++) {
+                if (i === 0) continue;
+                const x = i * major;
+                ticks += `M${round(x)} ${round(-tick)}V${round(tick)}`;
+                const screenX = x * k + state.x;
+                if (!labelX || screenX < 18 || screenX > w - 18) continue;
+                labels += `<text x="${round(x)}" y="0" dy="-0.9em" text-anchor="middle">${formatCoord(x, major)}</text>`;
+            }
+        }
+        if (showY) {
+            for (let j = Math.ceil(top / major); j * major <= bottom; j++) {
+                if (j === 0) continue;
+                const y = j * major;
+                ticks += `M${round(-tick)} ${round(y)}H${round(tick)}`;
+                const screenY = y * k + state.y;
+                if (!labelY || screenY < 12 || screenY > h - 12) continue;
+                labels += `<text x="0" y="${round(y)}" dx="-0.9em" dy="0.32em" text-anchor="end">${formatCoord(y, major)}</text>`;
+            }
+        }
+        axisTicks.setAttribute('d', ticks);
+        labelLayer.innerHTML = labels;
+
+        zoomLabel.textContent = `${Math.round(k * 100)}%`;
+        if (hover) updateReadout(hover.x, hover.y);
+    }
+
+    // 合并同一帧内的多次重绘请求，拖拽时不会重复渲染
+    function requestRender() {
+        if (renderQueued) return;
+        renderQueued = true;
+        requestAnimationFrame(() => {
+            renderQueued = false;
+            render();
+        });
+    }
+
+    function measure() {
+        const rect = svg.getBoundingClientRect();
+        state.w = rect.width;
+        state.h = rect.height;
+    }
+
+    // 「缩放控件」：以视口中心为锚点缩放
+    function zoomAt(px, py, factor) {
+        const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, state.k * factor));
+        if (next === state.k) return;
+        const ratio = next / state.k;
+        state.x = px - (px - state.x) * ratio;
+        state.y = py - (py - state.y) * ratio;
+        state.k = next;
+        requestRender();
+    }
+
+    function zoomCenter(factor) {
+        zoomAt(state.w / 2, state.h / 2, factor);
+    }
+
+    // 「缩放控件」复位：原点回到视口偏左上的默认位置，缩放回到 100%
+    function resetView() {
+        measure();
+        state.k = 1;
+        state.x = state.w * 0.42;
+        state.y = state.h * 0.55;
+        render();
+    }
+
+    function toLocal(event) {
+        const rect = svg.getBoundingClientRect();
+        return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    }
+
+    // 滚轮缩放：以指针为锚点，触控板捏合（ctrl+wheel）用更大灵敏度
+    svg.addEventListener('wheel', (event) => {
+        event.preventDefault();
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? state.h : 1;
+        const factor = Math.exp(-event.deltaY * unit * (event.ctrlKey ? 0.01 : 0.0012));
+        hover = toLocal(event);
+        zoomAt(hover.x, hover.y, Math.min(4, Math.max(0.25, factor)));
+    }, { passive: false });
+
+    // 拖拽平移与双指捏合：pointer 事件统一处理鼠标、触屏与触控笔
+    const pointers = new Map();
+    let pinch = null;
+
+    svg.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        svg.setPointerCapture(event.pointerId);
+        pointers.set(event.pointerId, toLocal(event));
+        if (pointers.size === 1) {
+            svg.classList.add('panning');
+            pinch = null;
+        } else if (pointers.size === 2) {
+            const [a, b] = [...pointers.values()];
+            pinch = {
+                distance: Math.hypot(a.x - b.x, a.y - b.y),
+                cx: (a.x + b.x) / 2,
+                cy: (a.y + b.y) / 2,
+            };
+        }
+    });
+
+    svg.addEventListener('pointermove', (event) => {
+        const point = toLocal(event);
+        hover = point;
+        const prev = pointers.get(event.pointerId);
+        if (!prev) {
+            updateReadout(point.x, point.y);
+            return;
+        }
+        pointers.set(event.pointerId, point);
+
+        if (pointers.size === 1) {
+            state.x += point.x - prev.x;
+            state.y += point.y - prev.y;
+            requestRender();
+            return;
+        }
+        if (pointers.size === 2 && pinch) {
+            const [a, b] = [...pointers.values()];
+            const distance = Math.hypot(a.x - b.x, a.y - b.y);
+            const cx = (a.x + b.x) / 2;
+            const cy = (a.y + b.y) / 2;
+            state.x += cx - pinch.cx;
+            state.y += cy - pinch.cy;
+            zoomAt(cx, cy, distance / (pinch.distance || distance));
+            pinch = { distance, cx, cy };
+        }
+    });
+
+    function releasePointer(event) {
+        pointers.delete(event.pointerId);
+        if (pointers.size < 2) pinch = null;
+        if (pointers.size === 0) svg.classList.remove('panning');
+    }
+    svg.addEventListener('pointerup', releasePointer);
+    svg.addEventListener('pointercancel', releasePointer);
+
+    document.getElementById('zoomIn').addEventListener('click', () => zoomCenter(1.3));
+    document.getElementById('zoomOut').addEventListener('click', () => zoomCenter(1 / 1.3));
+    zoomLabel.addEventListener('click', resetView);
+
+    // 键盘：+/- 缩放，0 复位
+    window.addEventListener('keydown', (event) => {
+        if (event.ctrlKey || event.metaKey) return;
+        if (event.key === '+' || event.key === '=') zoomCenter(1.3);
+        else if (event.key === '-' || event.key === '_') zoomCenter(1 / 1.3);
+        else if (event.key === '0') resetView();
+    });
+
+    // 窗口尺寸变化时保持视口中心不动
+    window.addEventListener('resize', () => {
+        const rect = svg.getBoundingClientRect();
+        state.x += (rect.width - state.w) / 2;
+        state.y += (rect.height - state.h) / 2;
+        state.w = rect.width;
+        state.h = rect.height;
+        requestRender();
+    });
+
+    resetView();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# 关键词索引
+
+用户说法到代码位置的对照。锚点用函数名、元素 id 或 CSS 类，避免行号漂移。
+
+## 网格坐标画布
+
+| 说法 | 位置 |
+| --- | --- |
+| 网格 / 细网格 / 整数网格 | [src/svg.html](../../src/svg.html) `.grid-line.minor` / `.grid-line.major` |
+| 坐标轴 / 轴线 | [src/svg.html](../../src/svg.html) `#axisLines` |
+| 刻度 / 刻度线 | [src/svg.html](../../src/svg.html) `#axisTicks` |
+| 刻度文字 / 数值 | [src/svg.html](../../src/svg.html) `#labelLayer`、`render()` |
+| 自适应步长 / 网格密度 | [src/svg.html](../../src/svg.html) `niceStep()`、`MINOR_PX`、`LABEL_PX` |
+| 缩放 / 滚轮缩放 / 放大缩小 | [src/svg.html](../../src/svg.html) `zoomAt()`、`wheel` 监听、`#zoomIn` / `#zoomOut` |
+| 双指捏合 | [src/svg.html](../../src/svg.html) `pointermove` 内 `pinch` 分支 |
+| 平移 / 拖拽画布 | [src/svg.html](../../src/svg.html) `pointerdown` / `pointermove` |
+| 复位 / 回到 100% | [src/svg.html](../../src/svg.html) `resetView()`、`#zoomReset` |
+| 坐标读数 / 鼠标坐标 | [src/svg.html](../../src/svg.html) `.readout`、`#coordX`、`#coordY` |
+| 任务卡片 / 全部任务 / 98 个任务 | [src/svg.html](../../src/svg.html) `#nodeLayer` `.node-title` `.node-subtitle` |
+| 端口 / 白色圆点 / 数字 5 | [src/svg.html](../../src/svg.html) `#port` `.port-dot` `.port-count` |
