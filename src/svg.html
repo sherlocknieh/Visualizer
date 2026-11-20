@@ -72,6 +72,11 @@
 
     /* 「连接端口」：白底圆点，屏幕上恒定 20px 直径 */
     .port-dot { fill: #ffffff; }
+    .port-hit { fill: transparent; pointer-events: all; }
+
+    /* 「可拖动元素」：卡片与端口各自按住拖动 */
+    #card, #port { cursor: grab; touch-action: none; }
+    #card.dragging, #port.dragging { cursor: grabbing; }
     .port-count { fill: #1f1f1f; font-size: 9px; font-weight: 700; }
 
     /* 「坐标读数」：左下角显示指针所在的世界坐标 */
@@ -165,13 +170,17 @@
         <path id="axisTicks" class="axis-tick"/>
         <g id="labelLayer" class="axis-label"></g>
 
-        <!-- 「节点卡片」：右边缘贴近原点，连接端口落在坐标原点 (0, 0) -->
+        <!-- 「节点图层」：卡片与端口各自维护世界坐标，可分别拖动 -->
         <g id="nodeLayer">
-            <rect class="node-card" x="-232" y="-25" width="220" height="50" rx="10" filter="url(#nodeShadow)"/>
-            <text class="node-title" x="-218" y="-2">全部任务</text>
-            <text class="node-subtitle" x="-218" y="16">98 个任务</text>
-            <!-- 「连接端口」：scale 由脚本补偿，位置始终固定在原点 -->
+            <!-- 「节点卡片」：组内以左边缘为 0，整体位置由 transform 控制 -->
+            <g id="card">
+                <rect class="node-card" x="0" y="-25" width="220" height="50" rx="10" filter="url(#nodeShadow)"/>
+                <text class="node-title" x="14" y="-2">全部任务</text>
+                <text class="node-subtitle" x="14" y="16">98 个任务</text>
+            </g>
+            <!-- 「连接端口」：scale 由脚本补偿，屏幕上始终为 20px -->
             <g id="port">
+                <circle class="port-hit" r="14"/>
                 <circle class="port-dot" r="10"/>
                 <text class="port-count" y="0.32em" text-anchor="middle">5</text>
             </g>
@@ -193,7 +202,7 @@
 </div>
 
 <!-- 「操作提示」 -->
-<div class="hint">滚轮缩放 · 拖拽平移</div>
+<div class="hint">拖拽卡片或端口移动 · 滚轮缩放 · 空白处拖拽平移</div>
 
 <script>
     // 「网格画布」元素引用：world 承载全部内容，其余为分层渲染目标
@@ -204,6 +213,7 @@
     const axisLines = document.getElementById('axisLines');
     const axisTicks = document.getElementById('axisTicks');
     const labelLayer = document.getElementById('labelLayer');
+    const card = document.getElementById('card');
     const port = document.getElementById('port');
     const coordX = document.getElementById('coordX');
     const coordY = document.getElementById('coordY');
@@ -218,6 +228,16 @@
     const state = { x: 0, y: 0, k: 1, w: 0, h: 0 };
     let hover = null;        // 指针最后一次位置，用于刷新坐标读数
     let renderQueued = false;
+
+    // 「节点卡片」「连接端口」的世界坐标：两者互相独立，拖动时只改自己的位置
+    const cardPos = { x: -232, y: 0 };
+    const portPos = { x: 0, y: 0 };
+
+    // 位置写入 transform：卡片随世界缩放，端口反向缩放保持 20px
+    function applyNodePositions() {
+        card.setAttribute('transform', `translate(${cardPos.x} ${cardPos.y})`);
+        port.setAttribute('transform', `translate(${portPos.x} ${portPos.y}) scale(${1 / state.k})`);
+    }
 
     // 从 1/2/5 × 10^n 里取不小于 min 的最小步长，缩放时网格密度保持稳定
     function niceStep(min) {
@@ -247,7 +267,7 @@
     function render() {
         const { k, w, h } = state;
         world.setAttribute('transform', `translate(${state.x} ${state.y}) scale(${k})`);
-        port.setAttribute('transform', `scale(${1 / k})`);
+        applyNodePositions();
 
         // 视口四角换算到世界坐标
         const left = -state.x / k;
@@ -430,6 +450,48 @@
             pinch = { distance, cx, cy };
         }
     });
+
+    // 「节点卡片」「连接端口」拖动：按下时记录抓取偏移，移动时换算成世界坐标
+    function enableDrag(element, position) {
+        element.addEventListener('pointerdown', (event) => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            element.setPointerCapture(event.pointerId);
+            element.classList.add('dragging');
+
+            const start = toLocal(event);
+            const grab = {
+                x: (start.x - state.x) / state.k - position.x,
+                y: (start.y - state.y) / state.k - position.y,
+            };
+
+            const move = (e) => {
+                if (e.pointerId !== event.pointerId) return;
+                const point = toLocal(e);
+                position.x = (point.x - state.x) / state.k - grab.x;
+                position.y = (point.y - state.y) / state.k - grab.y;
+                applyNodePositions();
+                hover = point;
+                updateReadout(point.x, point.y);
+            };
+            const end = (e) => {
+                if (e.pointerId !== event.pointerId) return;
+                element.removeEventListener('pointermove', move);
+                element.removeEventListener('pointerup', end);
+                element.removeEventListener('pointercancel', end);
+                element.classList.remove('dragging');
+                hover = toLocal(e);
+                updateReadout(hover.x, hover.y);
+            };
+            element.addEventListener('pointermove', move);
+            element.addEventListener('pointerup', end);
+            element.addEventListener('pointercancel', end);
+        });
+    }
+
+    enableDrag(card, cardPos);
+    enableDrag(port, portPos);
 
     function releasePointer(event) {
         pointers.delete(event.pointerId);

@@ -16,5 +16,7 @@
 | 平移 / 拖拽画布 | [src/svg.html](../../src/svg.html) `pointerdown` / `pointermove` |
 | 复位 / 回到 100% | [src/svg.html](../../src/svg.html) `resetView()`、`#zoomReset` |
 | 坐标读数 / 鼠标坐标 | [src/svg.html](../../src/svg.html) `.readout`、`#coordX`、`#coordY` |
-| 任务卡片 / 全部任务 / 98 个任务 | [src/svg.html](../../src/svg.html) `#nodeLayer` `.node-title` `.node-subtitle` |
+| 任务卡片 / 全部任务 / 98 个任务 | [src/svg.html](../../src/svg.html) `#card` `.node-title` `.node-subtitle` |
+| 拖动卡片 / 移动卡片 | [src/svg.html](../../src/svg.html) `enableDrag()`、`cardPos` |
 | 端口 / 白色圆点 / 数字 5 | [src/svg.html](../../src/svg.html) `#port` `.port-dot` `.port-count` |
+| 拖动端口 / 移动白点 | [src/svg.html](../../src/svg.html) `enableDrag()`、`portPos` |

@@ -23,6 +23,15 @@
 
 把 `min` 向上取整到 1/2/5 × 10ⁿ。缩放时步长随之换挡（细网格 50 → 20 → 100…），网格密度始终落在可读区间。文字小数位由步长决定：`step < 1` 时按 `ceil(-log10(step))` 保留，`-0` 归一成 `0`。
 
+## 节点卡片与端口拖动
+
+- `cardPos` / `portPos` 是两个独立的世界坐标；`applyNodePositions()` 把它们写进 transform：卡片 `translate(x y)`，端口 `translate(x y) scale(1/k)`，因此端口在屏幕上恒定 20px。
+- `render()` 每次都调用 `applyNodePositions()`，缩放或平移后节点位置与倍率同步。
+- `enableDrag(element, position)`：`pointerdown` 里 `stopPropagation()` + `preventDefault()` 阻止画布平移，`setPointerCapture()` 让指针移出元素也继续接收事件，并记录抓取偏移 `grab = 指针世界坐标 - position`。
+- `pointermove` 时 `position = 指针世界坐标 - grab`；缩放或平移途中拖动也不会跳变。屏幕位移换算成世界位移需除以 `k`（200% 下 100px → 50 单位）。
+- `pointerup` / `pointercancel` 移除临时监听与 `dragging` 类；拖动中同步刷新左下角读数。
+- 节点不改变 DOM 层级，端口始终绘制在卡片之上。
+
 ## 交互事件流
 
 - `wheel`（`passive: false`，阻止页面滚动）：`factor = exp(-deltaY * unit * (ctrlKey ? 0.01 : 0.0012))`，夹到 `[0.25, 4]` 后交给 `zoomAt`。`deltaMode` 为行 / 页时分别乘以 16 / 画布高度。
