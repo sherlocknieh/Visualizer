@@ -20,3 +20,11 @@
 | 拖动卡片 / 移动卡片 | [src/svg.html](../../src/svg.html) `enableDrag()`、`cardPos` |
 | 端口 / 白色圆点 / 数字 5 | [src/svg.html](../../src/svg.html) `#port` `.port-dot` `.port-count` |
 | 拖动端口 / 移动白点 | [src/svg.html](../../src/svg.html) `enableDrag()`、`portPos` |
+
+## 渐进实现教程
+
+| 说法 | 位置 |
+| --- | --- |
+| 渐进版本 / 教程 / 分步实现 / step 01–06 | [src/steps/index.html](../../src/steps/index.html)、[docs/features/svg-steps.md](../features/svg-steps.md) |
+| A 屏幕空间 / B 世界空间对照 | [src/steps/index.html](../../src/steps/index.html) 各步骤页 |
+| 两套写法取舍 | [src/steps/index.html](../../src/steps/index.html) 末尾对比表 |

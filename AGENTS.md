@@ -1,6 +1,6 @@
 # 可视化实验室（Visualizer）
 
-纯静态前端演示仓库：每页一个自包含 HTML（内联 CSS/JS），无构建、无依赖、无测试。`src/heap.html` 是 SVG 渲染的最大堆可视化，`src/counter.html` 是四位纵向滚轮计数器，`src/svg.html` 是可缩放无限网格坐标画布。
+纯静态前端演示仓库：每页一个自包含 HTML（内联 CSS/JS），无构建、无依赖、无测试。`src/heap.html` 是 SVG 渲染的最大堆可视化，`src/counter.html` 是四位纵向滚轮计数器，`src/svg.html` 是可缩放无限网格坐标画布，`src/steps/` 是它的 6 步渐进实现（每步 A 屏幕空间 / B 世界空间对照）。
 
 ## 文档地图与记忆落点（自动执行，不需要用户提醒）
 
@@ -31,8 +31,8 @@
 
 | 改动范围 | 命令 |
 | --- | --- |
-| 内联 JS 语法 | `cd /home/who/Projects/dev-projects/Visualizer && for f in src/*.html; do sed -n '/<script>/,/<\/script>/p' "$f" \| sed '1d;$d' > /tmp/check.js && node --check /tmp/check.js && echo "OK: $f"; done; rm -f /tmp/check.js` |
-| 视觉与交互 | `cd /home/who/Projects/dev-projects/Visualizer && python3 -m http.server 8000`，浏览器访问 `/src/heap.html`、`/src/counter.html`、`/src/svg.html`（开浏览器前先问用户） |
+| 内联 JS 语法 | `cd /home/who/Projects/dev-projects/Visualizer && for f in src/*.html src/steps/*.html; do sed -n '/<script>/,/<\/script>/p' "$f" \| sed '1d;$d' > /tmp/check.js && node --check /tmp/check.js && echo "OK: $f"; done; rm -f /tmp/check.js` |
+| 视觉与交互 | `cd /home/who/Projects/dev-projects/Visualizer && python3 -m http.server 8000`，浏览器访问 `/src/heap.html`、`/src/counter.html`、`/src/svg.html`、`/src/steps/index.html`（开浏览器前先问用户） |
 
 基线：语法检查本已通过；仓库无单元测试与 lint。
 
