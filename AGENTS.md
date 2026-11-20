@@ -1,6 +1,6 @@
 # 可视化实验室（Visualizer）
 
-纯静态前端演示仓库：每页一个自包含 HTML（内联 CSS/JS），无构建、无依赖、无测试。`src/heap.html` 是 SVG 渲染的最大堆可视化，`src/counter.html` 是四位纵向滚轮计数器，`src/svg.html` 是可缩放无限网格坐标画布，`src/steps/` 是它的 6 步渐进实现（每步 A 屏幕空间 / B 世界空间对照）。
+纯静态前端演示仓库：每页一个自包含 HTML（内联 CSS/JS），无构建、无依赖、无测试。`src/heap.html` 是 SVG 渲染的最大堆可视化，`src/counter.html` 是四位纵向滚轮计数器，`src/svg.html` 是可缩放无限网格坐标画布，`src/steps/` 是它的 8 页渐进实现（6 章，第 1 章拆成 01a–01c；每页 A 屏幕空间 / B 世界空间对照）。
 
 ## 文档地图与记忆落点（自动执行，不需要用户提醒）
 

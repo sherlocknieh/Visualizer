@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>01a · 页面骨架 · SVG 画布渐进实现</title>
+<style>
+    /* 「配色变量」：A/B 两个面板共用同一套深色配色 */
+    :root {
+        --bg: #161616;
+        --panel: #1d1d1d;
+        --panel-head: #191919;
+        --border: #2c2c2c;
+        --grid-minor: #2f2f2f;
+        --grid-major: #363636;
+        --axis: #4a4a4a;
+        --label: #909090;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: var(--bg);
+        color: #d6d6d6;
+        font-family: "Inter", "SF Pro Text", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    /* 「页面头部」：步骤编号、本步要点与返回目录 */
+    header {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 18px;
+        background: var(--panel-head);
+        border-bottom: 1px solid var(--border);
+    }
+    header .step {
+        font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #9a9a9a;
+        border: 1px solid #333333;
+        border-radius: 6px;
+        padding: 6px 8px;
+        letter-spacing: 0.04em;
+    }
+    header h1 { margin: 0; font-size: 15px; font-weight: 600; }
+    header p { margin: 2px 0 0; font-size: 11.5px; color: #8a8a8a; }
+    header .back {
+        margin-left: auto;
+        font-size: 12px;
+        color: #9a9a9a;
+        text-decoration: none;
+        border: 1px solid #333333;
+        border-radius: 6px;
+        padding: 6px 10px;
+    }
+    header .back:hover { color: #ffffff; border-color: #4a4a4a; }
+
+    /* 「对照区」：左边 A 屏幕空间，右边 B 世界空间 */
+    main {
+        height: calc(100% - 64px);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        padding: 12px;
+    }
+    .panel {
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .panel-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        background: var(--panel-head);
+        border-bottom: 1px solid var(--border);
+    }
+    .tag { font: 600 10.5px/1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; }
+    .tag.a { color: #7fb8ff; background: rgba(88, 166, 255, 0.12); }
+    .tag.b { color: #7bd39b; background: rgba(110, 207, 151, 0.12); }
+    .panel-sub {
+        font: 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #8a8a8a;
+    }
+
+    /* 「画布」：两个面板各自铺满剩余空间 */
+    .canvas-wrap { position: relative; flex: 1; min-height: 0; }
+    svg.canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        user-select: none;
+        touch-action: none;
+    }
+    .pointer-none { pointer-events: none; }
+
+    /* 「面板说明」：本步两种写法的差别 */
+    .note {
+        margin: 0;
+        padding: 9px 14px 10px;
+        background: #1a1a1a;
+        border-top: 1px solid var(--border);
+        color: #818181;
+        font-size: 11px;
+        line-height: 1.55;
+    }
+    .note b { color: #b9b9b9; font-weight: 600; }
+
+    @media (max-width: 900px) {
+        main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+        header p { display: none; }
+    }
+</style>
+</head>
+<body>
+
+<header>
+    <span class="step">01a / 06</span>
+    <div>
+        <h1>页面骨架</h1>
+        <p>两块画布先铺满面板，尺寸跟着窗口走；这一步还不画任何线条。</p>
+    </div>
+    <a class="back" href="./index.html">返回目录</a>
+</header>
+
+<main>
+    <!-- 「A 面板」：空画布，先确认尺寸来源 -->
+    <section class="panel">
+        <div class="panel-head">
+            <span class="tag a">A · 屏幕空间</span>
+            <span class="panel-sub" id="aSize">—</span>
+        </div>
+        <div class="canvas-wrap">
+            <svg class="canvas" id="aCanvas" role="img" aria-label="A 空画布"></svg>
+        </div>
+        <p class="note"><b>本步：</b>画布用 <code>position: absolute; inset: 0</code> 铺满 <code>.canvas-wrap</code>，宽高由容器决定；标题右侧实时显示 <code>getBoundingClientRect()</code> 的结果。</p>
+    </section>
+
+    <!-- 「B 面板」：与 A 完全同构 -->
+    <section class="panel">
+        <div class="panel-head">
+            <span class="tag b">B · 世界空间</span>
+            <span class="panel-sub" id="bSize">—</span>
+        </div>
+        <div class="canvas-wrap">
+            <svg class="canvas" id="bCanvas" role="img" aria-label="B 空画布"></svg>
+        </div>
+        <p class="note"><b>本步：</b>两个面板结构完全相同。下一步才给 A 一个屏幕原点，给 B 一个放在 <code>&lt;g transform&gt;</code> 里的世界原点。</p>
+    </section>
+</main>
+
+<script>
+    // 「尺寸读数」：ResizeObserver 覆盖首次布局与后续窗口变化
+    function watchSize(svg, label) {
+        const ro = new ResizeObserver(() => {
+            const rect = svg.getBoundingClientRect();
+            label.textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)} px`;
+        });
+        ro.observe(svg);
+    }
+
+    watchSize(document.getElementById('aCanvas'), document.getElementById('aSize'));
+    watchSize(document.getElementById('bCanvas'), document.getElementById('bSize'));
+</script>
+</body>
+</html>

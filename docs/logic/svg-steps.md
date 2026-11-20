@@ -2,23 +2,37 @@
 
 ## 页面骨架
 
-每个步骤页结构一致：顶部说明 → 左右两个 `.panel` → 每个面板内一块 SVG 画布 + HTML 浮层（缩放读数与按钮）→ 底部一句差异说明。
+01a–01c 只有顶部说明 → 左右两个 `.panel` → 每块 SVG 画布 → 底部一句差异说明。从 03 起，面板内再叠加 HTML 浮层（缩放读数与按钮）。
 
-每个页面的 `<script>` 顺序固定：
+从 02 起，每个页面的 `<script>` 顺序固定：
 
 1. 共用数学：`niceStep`、`isMultiple`、`formatCoord`
 2. 共用交互：`enablePan`、`enableZoom`（第 6 步再加 `makeDraggable`、`trackCoords`）
 3. A 面板 IIFE：屏幕空间绘制
 4. B 面板 IIFE：世界空间绘制
 
+01a / 01b 还没有共用工具，只有两个按面板拆开的 IIFE。
+
 两套面板各自持有 `view = { x, y, k }`，交互控制器只改这份状态，重绘由面板自己的 `draw()` 完成。
 
 ## 每一版新增的链路
 
-### 01 骨架与网格
+### 01a 页面骨架
+
+- `.canvas-wrap`（`position: relative`）是定位基准，`svg.canvas` 用 `position: absolute; inset: 0` 铺满。
+- `ResizeObserver` 监听画布，回调里用 `getBoundingClientRect()` 取宽高，写入面板标题的尺寸读数。
+- 本步不做绘制，A/B 两个面板结构完全相同。
+
+### 01b 原点
+
+- A：`originX = w * 0.42`、`originY = h * 0.55`，十字线按屏幕像素直接拼 `<path d="M x 0V h M 0 yH w">`。
+- B：`<g id="bWorld" transform="translate(x y)">`；十字线只写世界 0，可见范围由 `left = -x`、`right = w - x` 反算。
+- 两边都在 `ResizeObserver` 回调里重绘；B 的 `view` 只在首次布局时取一次 42% / 55%。
+
+### 01c 网格线
 
 - A：`view.x/y` 就是屏幕原点；线位 = `origin + i * 50`，直接拼进 `<path d>`。
-- B：`<g id="bWorld" transform="translate(x y) scale(1)">`；线位只写世界值 `i * 50`，可见范围由 `left = -x`、`right = w - x` 反算。
+- B：`transform` 仍只有 `translate`（`scale(1)`）；线位只写世界值 `i * 50`，可见范围由 `left = -x`、`right = w - x` 反算。
 
 ### 02 拖拽平移
 
@@ -60,6 +74,6 @@ $$world_x = \frac{px - x}{k},\qquad world_y = \frac{py - y}{k}$$
 
 ## 校验记录
 
-- 6 个页面 `node --check` 全部通过。
+- 8 个页面 `node --check` 全部通过。
 - 第 6 步 CDP：卡片拖动精确、视图不动；135% 下端口位移按 `1/k` 换算；平移与复位正常；HUD 数值随指针更新；无控制台异常。
 - 第 4 步 131%：A/B 同值刻度文字包围盒一致，无裁剪。

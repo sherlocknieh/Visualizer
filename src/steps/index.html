@@ -115,20 +115,32 @@
 <!-- 「页头」 -->
 <header>
     <div class="wrap">
-        <span class="kicker">TUTORIAL · 6 STEPS</span>
+        <span class="kicker">TUTORIAL · 8 PAGES</span>
         <h1>从零实现一版 SVG 可缩放画布</h1>
-        <p>每一步都是可运行页面，左右两块画布做同一件事：<b>A</b> 把网格画在屏幕坐标，<b>B</b> 把网格画在世界坐标。交互代码共用，只有绘制与图层归属不同。</p>
-        <p>建议按顺序读；每页的 <code>&lt;script&gt;</code> 里先放共用工具，再是两个 IIFE。完整版见 <a href="../svg.html">src/svg.html</a>。</p>
+        <p>每一步都是可运行页面，左右两块画布做同一件事：<b>A</b> 把网格画在屏幕坐标，<b>B</b> 把网格画在世界坐标。第 1 章拆成 01a–01c：先搭骨架、再定原点、最后铺网格。</p>
+        <p>建议按顺序读；各页的 <code>&lt;script&gt;</code> 先放共用工具，再是两个 IIFE。完整版见 <a href="../svg.html">src/svg.html</a>。</p>
     </div>
 </header>
 
 <main>
     <!-- 「步骤卡片」 -->
     <div class="steps">
-        <a class="card" href="./01-grid.html">
-            <span class="num">STEP 01</span>
-            <h2>骨架与网格</h2>
-            <p>全屏 SVG、两组网格线。A 直接算屏幕线位；B 只写世界坐标，交给 <code>&lt;g transform&gt;</code>。</p>
+        <a class="card" href="./01a-skeleton.html">
+            <span class="num">STEP 01a</span>
+            <h2>页面骨架</h2>
+            <p>全屏 SVG 铺满面板，尺寸随窗口实时变化；先不画线。</p>
+            <span class="go">打开对照页 →</span>
+        </a>
+        <a class="card" href="./01b-origin.html">
+            <span class="num">STEP 01b</span>
+            <h2>原点</h2>
+            <p>标出原点：A 当成屏幕像素直接写线位；B 写进 <code>&lt;g transform&gt;</code>，线只写世界 0。</p>
+            <span class="go">打开对照页 →</span>
+        </a>
+        <a class="card" href="./01c-grid.html">
+            <span class="num">STEP 01c</span>
+            <h2>网格线</h2>
+            <p>细/粗两级网格铺满视口：A 按屏幕重算线位，B 只算可见世界范围。</p>
             <span class="go">打开对照页 →</span>
         </a>
         <a class="card" href="./02-pan.html">
@@ -165,7 +177,7 @@
 
     <!-- 「阅读提示」 -->
     <div class="tip">
-        <b>怎么读：</b>每页左右面板各自独立，都能拖拽、滚轮缩放、点按钮。A/B 的代码按顺序放在同一个 <code>&lt;script&gt;</code> 里，先共享 <code>niceStep / enablePan / enableZoom</code>，再分别实现两套绘制。教程版省略了双指捏合与键盘快捷键；完整版在 <a href="../svg.html" style="color:#7bd39b">src/svg.html</a>。
+        <b>怎么读：</b>01a–01c 是静态页面，先把骨架、原点、网格看清楚；从 02 起左右面板各自独立，都能拖拽、滚轮缩放、点按钮。A/B 的代码按顺序放在同一个 <code>&lt;script&gt;</code> 里，先共享 <code>niceStep / enablePan / enableZoom</code>，再分别实现两套绘制。教程版省略了双指捏合与键盘快捷键；完整版在 <a href="../svg.html" style="color:#7bd39b">src/svg.html</a>。
     </div>
 
     <!-- 「对比区」 -->
