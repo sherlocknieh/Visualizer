@@ -1,231 +1,62 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>03 · 滚轮缩放 · SVG 画布渐进实现</title>
-<style>
-    /* 「配色变量」：A/B 两个面板共用同一套深色配色 */
-    :root {
-        --bg: #161616;
-        --panel: #1d1d1d;
-        --panel-head: #191919;
-        --border: #2c2c2c;
-        --grid-minor: #2f2f2f;
-        --grid-major: #363636;
-        --axis: #4a4a4a;
-        --label: #909090;
-    }
-    * { box-sizing: border-box; }
-    html, body { height: 100%; }
-    body {
-        margin: 0;
-        overflow: hidden;
-        background: var(--bg);
-        color: #d6d6d6;
-        font-family: "Inter", "SF Pro Text", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    }
+<html lang="zh-CN" style="--bg: #161616; --panel: #1d1d1d; --panel-head: #191919; --border: #2c2c2c; --grid-minor: #2f2f2f; --grid-major: #363636; --axis: #4a4a4a; --label: #909090; box-sizing: border-box; height: 100%;"><head style="box-sizing: border-box;">
+<meta charset="UTF-8" style="box-sizing: border-box;">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" style="box-sizing: border-box;">
+<title style="box-sizing: border-box;">03 · 滚轮缩放 · SVG 画布渐进实现</title>
 
-    /* 「页面头部」：步骤编号、本步要点与返回目录 */
-    header {
-        height: 64px;
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        padding: 0 18px;
-        background: var(--panel-head);
-        border-bottom: 1px solid var(--border);
-    }
-    header .step {
-        font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-        color: #9a9a9a;
-        border: 1px solid #333333;
-        border-radius: 6px;
-        padding: 6px 8px;
-        letter-spacing: 0.04em;
-    }
-    header h1 { margin: 0; font-size: 15px; font-weight: 600; }
-    header p { margin: 2px 0 0; font-size: 11.5px; color: #8a8a8a; }
-    header .back {
-        margin-left: auto;
-        font-size: 12px;
-        color: #9a9a9a;
-        text-decoration: none;
-        border: 1px solid #333333;
-        border-radius: 6px;
-        padding: 6px 10px;
-    }
-    header .back:hover { color: #ffffff; border-color: #4a4a4a; }
-
-    /* 「对照区」：左边 A 屏幕空间，右边 B 世界空间 */
-    main {
-        height: calc(100% - 64px);
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-        padding: 12px;
-    }
-    .panel {
-        min-width: 0;
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        overflow: hidden;
-    }
-    .panel-head {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 10px 14px;
-        background: var(--panel-head);
-        border-bottom: 1px solid var(--border);
-    }
-    .tag { font: 600 10.5px/1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; }
-    .tag.a { color: #7fb8ff; background: rgba(88, 166, 255, 0.12); }
-    .tag.b { color: #7bd39b; background: rgba(110, 207, 151, 0.12); }
-    .panel-sub { font-size: 11.5px; color: #8a8a8a; }
-
-    /* 「画布」：两个面板各自铺满剩余空间 */
-    .canvas-wrap { position: relative; flex: 1; min-height: 0; }
-    svg.canvas {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        display: block;
-        cursor: grab;
-        user-select: none;
-        touch-action: none;
-    }
-    svg.canvas.panning { cursor: grabbing; }
-
-    /* 「缩放读数」：左下角显示当前倍率 */
-    .hud {
-        position: absolute;
-        left: 12px;
-        bottom: 12px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 9px;
-        background: rgba(30, 30, 30, 0.9);
-        border: 1px solid #383838;
-        border-radius: 7px;
-        font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-        color: #8f8f8f;
-        pointer-events: none;
-    }
-    .hud b { min-width: 38px; color: #e2e2e2; font-weight: 600; }
-
-    /* 「缩放控件」：右下角 − / 复位 / + */
-    .zoombar {
-        position: absolute;
-        right: 12px;
-        bottom: 12px;
-        display: flex;
-        background: rgba(30, 30, 30, 0.9);
-        border: 1px solid #383838;
-        border-radius: 7px;
-        overflow: hidden;
-    }
-    .zoombar button {
-        appearance: none;
-        border: 0;
-        background: transparent;
-        color: #c9c9c9;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 500;
-        height: 28px;
-        min-width: 28px;
-        padding: 0 7px;
-        cursor: pointer;
-    }
-    .zoombar button:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
-    .zoombar button + button { border-left: 1px solid #383838; }
-
-    /* 「B 面板」的世界组会被 scale，描边用 non-scaling-stroke 保持 1px */
-    #bGrid path { vector-effect: non-scaling-stroke; }
-    .pointer-none { pointer-events: none; }
-
-    /* 「网格线」：A 的坐标是屏幕像素，B 的在缩放组里（本步 k = 1） */
-    .grid-minor { stroke: var(--grid-minor); fill: none; stroke-width: 1; }
-    .grid-major { stroke: var(--grid-major); fill: none; stroke-width: 1; }
-    .grid-axis { stroke: var(--axis); fill: none; stroke-width: 1; }
-
-    /* 「面板说明」：本步两种写法的差别 */
-    .note {
-        margin: 0;
-        padding: 9px 14px 10px;
-        background: #1a1a1a;
-        border-top: 1px solid var(--border);
-        color: #818181;
-        font-size: 11px;
-        line-height: 1.55;
-    }
-    .note b { color: #b9b9b9; font-weight: 600; }
-
-    @media (max-width: 900px) {
-        main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-        header p { display: none; }
-    }
-</style>
 </head>
-<body>
+<body style="box-sizing: border-box; height: 100%; margin: 0px; overflow: hidden; background: var(--bg); color: rgb(214, 214, 214); font-family: Inter, &quot;SF Pro Text&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">
 
-<header>
-    <span class="step">03 / 06</span>
-    <div>
-        <h1>滚轮缩放</h1>
-        <p>缩放只改倍率：A 把世界步长换算成屏幕距离，B 把倍率交给 transform。</p>
+<header style="box-sizing: border-box; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0px 18px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
+    <span class="step" style="box-sizing: border-box; font: 600 11px / 1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(154, 154, 154); border: 1px solid rgb(51, 51, 51); border-radius: 6px; padding: 6px 8px; letter-spacing: 0.04em;">03 / 06</span>
+    <div style="box-sizing: border-box;">
+        <h1 style="box-sizing: border-box; margin: 0px; font-size: 15px; font-weight: 600;">滚轮缩放</h1>
+        <p style="box-sizing: border-box; margin: 2px 0px 0px; font-size: 11.5px; color: rgb(138, 138, 138);">缩放只改倍率：A 把世界步长换算成屏幕距离，B 把倍率交给 transform。</p>
     </div>
-    <a class="back" href="./index.html">返回目录</a>
+    <a class="back" href="./index.html" style="box-sizing: border-box; margin-left: auto; font-size: 12px; color: rgb(154, 154, 154); text-decoration: none; border: 1px solid rgb(51, 51, 51); border-radius: 6px; padding: 6px 10px;">返回目录</a>
 </header>
 
-<main>
+<main style="box-sizing: border-box; height: calc(100% - 64px); display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px;">
     <!-- 「A 面板」：网格直接画在屏幕坐标上 -->
-    <section class="panel">
-        <div class="panel-head">
-            <span class="tag a">A · 屏幕空间</span>
-            <span class="panel-sub">线条坐标 = 屏幕像素</span>
+    <section class="panel" style="box-sizing: border-box; min-width: 0px; min-height: 0px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
+        <div class="panel-head" style="box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
+            <span class="tag a" style="box-sizing: border-box; font: 600 10.5px / 1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; color: rgb(127, 184, 255); background: rgba(88, 166, 255, 0.12);">A · 屏幕空间</span>
+            <span class="panel-sub" style="box-sizing: border-box; font-size: 11.5px; color: rgb(138, 138, 138);">线条坐标 = 屏幕像素</span>
         </div>
-        <div class="canvas-wrap">
-            <svg class="canvas" id="aCanvas" role="img" aria-label="屏幕空间网格">
-                <g id="aGrid" class="pointer-none"></g>
+        <div class="canvas-wrap" style="box-sizing: border-box; position: relative; flex: 1 1 0%; min-height: 0px;">
+            <svg class="canvas" id="aCanvas" role="img" aria-label="屏幕空间网格" style="box-sizing: border-box; position: absolute; inset: 0px; width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none;">
+                <g id="aGrid" class="pointer-none" style="box-sizing: border-box; pointer-events: none;"></g>
             </svg>
-            <div class="hud"><span>缩放</span><b id="aZoom">100%</b></div>
-            <div class="zoombar">
-                <button type="button" id="aOut" aria-label="缩小">−</button>
-                <button type="button" id="aReset">复位</button>
-                <button type="button" id="aIn" aria-label="放大">+</button>
+            <div class="hud" style="box-sizing: border-box; position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 9px; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; font: 500 11px / 1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(143, 143, 143); pointer-events: none;"><span style="box-sizing: border-box;">缩放</span><b id="aZoom" style="box-sizing: border-box; min-width: 38px; color: rgb(226, 226, 226); font-weight: 600;">100%</b></div>
+            <div class="zoombar" style="box-sizing: border-box; position: absolute; right: 12px; bottom: 12px; display: flex; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; overflow: hidden;">
+                <button type="button" id="aOut" aria-label="缩小" style="box-sizing: border-box; appearance: none; border: 0px; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">−</button>
+                <button type="button" id="aReset" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">复位</button>
+                <button type="button" id="aIn" aria-label="放大" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">+</button>
             </div>
         </div>
-        <p class="note"><b>缩放后：</b>步长随倍率换挡（50 → 20 → 100…），线位仍由屏幕坐标算出；1px 线宽天然不变。</p>
+        <p class="note" style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;"><b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">缩放后：</b>步长随倍率换挡（50 → 20 → 100…），线位仍由屏幕坐标算出；1px 线宽天然不变。</p>
     </section>
 
     <!-- 「B 面板」：网格画在世界坐标，由 transform 映射 -->
-    <section class="panel">
-        <div class="panel-head">
-            <span class="tag b">B · 世界空间</span>
-            <span class="panel-sub">线条坐标 = 世界单位</span>
+    <section class="panel" style="box-sizing: border-box; min-width: 0px; min-height: 0px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
+        <div class="panel-head" style="box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
+            <span class="tag b" style="box-sizing: border-box; font: 600 10.5px / 1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; color: rgb(123, 211, 155); background: rgba(110, 207, 151, 0.12);">B · 世界空间</span>
+            <span class="panel-sub" style="box-sizing: border-box; font-size: 11.5px; color: rgb(138, 138, 138);">线条坐标 = 世界单位</span>
         </div>
-        <div class="canvas-wrap">
-            <svg class="canvas" id="bCanvas" role="img" aria-label="世界空间网格">
-                <g id="bWorld">
-                    <g id="bGrid" class="pointer-none"></g>
+        <div class="canvas-wrap" style="box-sizing: border-box; position: relative; flex: 1 1 0%; min-height: 0px;">
+            <svg class="canvas" id="bCanvas" role="img" aria-label="世界空间网格" style="box-sizing: border-box; position: absolute; inset: 0px; width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none;">
+                <g id="bWorld" style="box-sizing: border-box;">
+                    <g id="bGrid" class="pointer-none" style="box-sizing: border-box; pointer-events: none;"></g>
                 </g>
             </svg>
-            <div class="hud"><span>缩放</span><b id="bZoom">100%</b></div>
-            <div class="zoombar">
-                <button type="button" id="bOut" aria-label="缩小">−</button>
-                <button type="button" id="bReset">复位</button>
-                <button type="button" id="bIn" aria-label="放大">+</button>
+            <div class="hud" style="box-sizing: border-box; position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 9px; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; font: 500 11px / 1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(143, 143, 143); pointer-events: none;"><span style="box-sizing: border-box;">缩放</span><b id="bZoom" style="box-sizing: border-box; min-width: 38px; color: rgb(226, 226, 226); font-weight: 600;">100%</b></div>
+            <div class="zoombar" style="box-sizing: border-box; position: absolute; right: 12px; bottom: 12px; display: flex; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; overflow: hidden;">
+                <button type="button" id="bOut" aria-label="缩小" style="box-sizing: border-box; appearance: none; border: 0px; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">−</button>
+                <button type="button" id="bReset" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">复位</button>
+                <button type="button" id="bIn" aria-label="放大" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">+</button>
             </div>
         </div>
-        <p class="note"><b>缩放后：</b>倍率写进 <code>transform</code>，世界线坐标照旧；线宽靠 <code>non-scaling-stroke</code> 抵消缩放。</p>
+        <p class="note" style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;"><b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">缩放后：</b>倍率写进 <code style="box-sizing: border-box;">transform</code>，世界线坐标照旧；线宽靠 <code style="box-sizing: border-box;">non-scaling-stroke</code> 抵消缩放。</p>
     </section>
 </main>
 
@@ -248,7 +79,7 @@
             if (event.pointerType === 'mouse' && event.button !== 0) return;
             svg.setPointerCapture(event.pointerId);
             drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-            svg.classList.add('panning');
+            svg.style.cursor = 'grabbing';
         });
         svg.addEventListener('pointermove', (event) => {
             if (!drag || event.pointerId !== drag.id) return;
@@ -261,7 +92,7 @@
         const end = (event) => {
             if (!drag || event.pointerId !== drag.id) return;
             drag = null;
-            svg.classList.remove('panning');
+            svg.style.cursor = '';
         };
         svg.addEventListener('pointerup', end);
         svg.addEventListener('pointercancel', end);
@@ -368,9 +199,9 @@
             ].join('');
 
             grid.innerHTML = `
-                <path class="grid-minor" d="${minorD}"/>
-                <path class="grid-major" d="${majorD}"/>
-                <path class="grid-axis" d="${axisD}"/>
+                <path style="stroke:var(--grid-minor);fill:none;stroke-width:1" d="${minorD}"/>
+                <path style="stroke:var(--grid-major);fill:none;stroke-width:1" d="${majorD}"/>
+                <path style="stroke:var(--axis);fill:none;stroke-width:1" d="${axisD}"/>
             `;
             zoomLabel.textContent = `${Math.round(k * 100)}%`;
         }
@@ -444,9 +275,9 @@
             ].join('');
 
             grid.innerHTML = `
-                <path class="grid-minor" d="${minorD}"/>
-                <path class="grid-major" d="${majorD}"/>
-                <path class="grid-axis" d="${axisD}"/>
+                <path style="stroke:var(--grid-minor);fill:none;stroke-width:1;vector-effect:non-scaling-stroke" d="${minorD}"/>
+                <path style="stroke:var(--grid-major);fill:none;stroke-width:1;vector-effect:non-scaling-stroke" d="${majorD}"/>
+                <path style="stroke:var(--axis);fill:none;stroke-width:1;vector-effect:non-scaling-stroke" d="${axisD}"/>
             `;
             zoomLabel.textContent = `${Math.round(k * 100)}%`;
         }
@@ -460,6 +291,59 @@
         window.addEventListener('resize', draw);
         draw();
     })();
-</script>
-</body>
-</html>
+
+// 「悬停样式」：原 :hover 规则改为内联样式切换
+        (() => {
+            const rules = [{"selector":"header .back","decls":{"color":"#ffffff","border-color":"#4a4a4a"}},{"selector":".zoombar button","decls":{"background":"rgba(255, 255, 255, 0.07)","color":"#ffffff"}}];
+            for (const rule of rules) {
+                for (const el of document.querySelectorAll(rule.selector)) {
+                    let saved = {};
+                    el.addEventListener('mouseenter', () => {
+                        saved = {};
+                        for (const prop of Object.keys(rule.decls)) saved[prop] = el.style.getPropertyValue(prop);
+                        for (const [prop, value] of Object.entries(rule.decls)) el.style.setProperty(prop, value);
+                    });
+                    el.addEventListener('mouseleave', () => {
+                        for (const prop of Object.keys(rule.decls)) {
+                            if (saved[prop]) el.style.setProperty(prop, saved[prop]);
+                            else el.style.removeProperty(prop);
+                        }
+                    });
+                }
+            }
+        })();
+
+        // 「窄屏样式」：原 @media (max-width: 900px) 规则改为内联样式同步
+        (() => {
+            const mq = matchMedia("(max-width: 900px)");
+            const rules = [{"selector":"main","decls":{"grid-template-columns":"1fr","grid-template-rows":"1fr 1fr"}},{"selector":"header p","decls":{"display":"none"}}];
+            const base = new Map();
+            for (const { selector, decls } of rules) {
+                for (const el of document.querySelectorAll(selector)) {
+                    const map = {};
+                    for (const prop of Object.keys(decls)) {
+                        const value = el.style.getPropertyValue(prop);
+                        if (value) map[prop] = value;
+                    }
+                    base.set(el, map);
+                }
+            }
+            function apply() {
+                for (const { selector, decls } of rules) {
+                    for (const el of document.querySelectorAll(selector)) {
+                        for (const [prop, value] of Object.entries(decls)) {
+                            if (mq.matches) {
+                                el.style.setProperty(prop, value);
+                            } else {
+                                const original = base.get(el) && base.get(el)[prop];
+                                if (original) el.style.setProperty(prop, original);
+                                else el.style.removeProperty(prop);
+                            }
+                        }
+                    }
+                }
+            }
+            mq.addEventListener('change', apply);
+            apply();
+        })();
+</script></body></html>

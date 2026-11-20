@@ -13,6 +13,11 @@
 
 01a / 01b 还没有共用工具，只有两个按面板拆开的 IIFE。
 
+样式不在 `<style>` 里，而是逐条写在元素的 `style` 属性上；CSS 变量留在 `<html>` 上供 `var()` 引用。两类无法内联的规则由页尾脚本补回：
+
+- `:hover`：`mouseenter` 时记下原值并写入悬停值，`mouseleave` 时还原。
+- `@media (max-width: 900px)`：`matchMedia` 命中时把 `main` 改成单列、隐藏 `header p`，离开时恢复静态内联值。
+
 两套面板各自持有 `view = { x, y, k }`，交互控制器只改这份状态，重绘由面板自己的 `draw()` 完成。
 
 ## 每一版新增的链路
