@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>viewBox 取景实验</title>
+<style>
+    /* 「配色变量」：沿用教程页的深色面板 */
+    :root {
+        --bg: #161616;
+        --panel: #1d1d1d;
+        --panel-head: #191919;
+        --border: #2c2c2c;
+        --text: #d6d6d6;
+        --muted: #8a8a8a;
+        --frame: #7fb8ff;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Inter", "SF Pro Text", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    /* 「页头」：标题、说明与返回入口 */
+    header {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 18px;
+        background: var(--panel-head);
+        border-bottom: 1px solid var(--border);
+    }
+    .step {
+        font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #9a9a9a;
+        border: 1px solid #333333;
+        border-radius: 6px;
+        padding: 6px 8px;
+        letter-spacing: 0.04em;
+    }
+    h1 { margin: 0; font-size: 15px; font-weight: 600; }
+    header p { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+    .back {
+        margin-left: auto;
+        font-size: 12px;
+        color: #9a9a9a;
+        text-decoration: none;
+        border: 1px solid #333333;
+        border-radius: 6px;
+        padding: 6px 10px;
+    }
+    .back:hover { color: #ffffff; border-color: #4a4a4a; }
+
+    /* 「两栏布局」：窄屏改成上下两行 */
+    main {
+        height: calc(100% - 64px);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        padding: 12px;
+    }
+    @media (max-width: 900px) {
+        main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+        header p { display: none; }
+    }
+
+    .panel {
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .panel-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        background: var(--panel-head);
+        border-bottom: 1px solid var(--border);
+    }
+    .tag {
+        font: 600 10.5px/1 ui-monospace, monospace;
+        padding: 4px 6px;
+        border-radius: 5px;
+    }
+    .tag.a { color: #7fb8ff; background: rgba(88, 166, 255, 0.12); }
+    .tag.b { color: #7bd39b; background: rgba(110, 207, 151, 0.12); }
+    .panel-sub { font-size: 11.5px; color: var(--muted); }
+
+    /* 「工具栏」：preserveAspectRatio 与取景框预设 */
+    .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        background: #1a1a1a;
+        border-bottom: 1px solid var(--border);
+        font-size: 11.5px;
+        color: var(--muted);
+    }
+    .toolbar select,
+    .toolbar button {
+        font: inherit;
+        color: var(--text);
+        background: #242424;
+        border: 1px solid #3a3a3a;
+        border-radius: 6px;
+        padding: 4px 8px;
+    }
+    .toolbar select { padding-right: 6px; }
+    .toolbar button { cursor: pointer; }
+    .toolbar button:hover { background: #2e2e2e; border-color: #4a4a4a; }
+    .toolbar .spacer { margin-left: auto; }
+
+    /* 「画布」：绝对定位铺满，触屏手势交给 pointer 事件 */
+    .canvas-wrap { position: relative; flex: 1 1 0; min-height: 0; }
+    svg.canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+    }
+
+    /* 「取景框」：画在世界坐标里，描边用手柄放大但线宽保持屏幕 1.5px */
+    #frame {
+        fill: rgba(127, 184, 255, 0.07);
+        stroke: var(--frame);
+        stroke-width: 1.5;
+        vector-effect: non-scaling-stroke;
+        cursor: move;
+    }
+    #frame:hover { fill: rgba(127, 184, 255, 0.13); }
+
+    /* 「缩放手柄」：半径由脚本按 7px / 缩放比 换算 */
+    .handle {
+        fill: var(--frame);
+        stroke: #101010;
+        stroke-width: 1.5;
+        vector-effect: non-scaling-stroke;
+    }
+    .handle[data-dir="nw"], .handle[data-dir="se"] { cursor: nwse-resize; }
+    .handle[data-dir="ne"], .handle[data-dir="sw"] { cursor: nesw-resize; }
+    .handle[data-dir="n"], .handle[data-dir="s"] { cursor: ns-resize; }
+    .handle[data-dir="e"], .handle[data-dir="w"] { cursor: ew-resize; }
+
+    /* 「读数浮层」：贴在面板左上角，不参与 SVG 变换 */
+    .hud {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        padding: 5px 9px;
+        border-radius: 7px;
+        background: rgba(20, 20, 20, 0.82);
+        border: 1px solid #333333;
+        color: var(--muted);
+        font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+        pointer-events: none;
+    }
+    .hud b { color: #cfcfcf; font-weight: 600; }
+
+    /* 「底部说明」：操作提示与实时 viewBox 字符串 */
+    .note {
+        margin: 0;
+        padding: 9px 14px 10px;
+        background: #1a1a1a;
+        border-top: 1px solid var(--border);
+        color: #818181;
+        font-size: 11px;
+        line-height: 1.55;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+    .note b { color: #b9b9b9; font-weight: 600; }
+    .note code {
+        font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #9fd3b2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+</style>
+</head>
+<body>
+
+<!-- 「页头」 -->
+<header>
+    <span class="step">LAB</span>
+    <div>
+        <h1>viewBox 取景</h1>
+        <p>左边世界固定不动，右边只改 viewBox 去框它。</p>
+    </div>
+    <a class="back" href="./steps/index.html">返回教程</a>
+</header>
+
+<main>
+    <!-- 「A 面板」：固定世界 + 可拖拽、可改尺寸的取景框 -->
+    <section class="panel">
+        <div class="panel-head">
+            <span class="tag a">A · 世界（固定）</span>
+            <span class="panel-sub">viewBox 恒为 -1000 -700 2000 1400</span>
+        </div>
+        <div class="canvas-wrap">
+            <svg class="canvas" id="worldSvg" viewBox="-1000 -700 2000 1400"
+                preserveAspectRatio="xMidYMid meet" role="img" aria-label="固定世界与取景框">
+                <use href="#worldContent"></use>
+                <!-- 「取景框」：世界坐标里的矩形，拖动它或手柄就是在改右侧的 viewBox -->
+                <g id="frameLayer">
+                    <rect id="frame" x="-480" y="-340" width="920" height="640"></rect>
+                    <circle class="handle" data-dir="nw" r="8"></circle>
+                    <circle class="handle" data-dir="n" r="8"></circle>
+                    <circle class="handle" data-dir="ne" r="8"></circle>
+                    <circle class="handle" data-dir="e" r="8"></circle>
+                    <circle class="handle" data-dir="se" r="8"></circle>
+                    <circle class="handle" data-dir="s" r="8"></circle>
+                    <circle class="handle" data-dir="sw" r="8"></circle>
+                    <circle class="handle" data-dir="w" r="8"></circle>
+                </g>
+            </svg>
+            <div class="hud">取景框 <b id="hudBox">…</b></div>
+        </div>
+        <p class="note">
+            <span><b>操作：</b>拖框内移动，拖四边 / 四角改尺寸；框被限制在世界范围内。</span>
+            <span><b>要点：</b>左侧 SVG 的 viewBox 是常量，世界不参与任何变换，变的只有这个框。</span>
+        </p>
+    </section>
+
+    <!-- 「B 面板」：同一份世界，viewBox 跟着框走 -->
+    <section class="panel">
+        <div class="panel-head">
+            <span class="tag b">B · viewBox 取景</span>
+            <span class="panel-sub">同一份世界内容，只换 viewBox</span>
+        </div>
+        <div class="toolbar">
+            <label for="par">适配</label>
+            <select id="par">
+                <option value="xMidYMid meet">xMidYMid meet</option>
+                <option value="xMidYMid slice">xMidYMid slice</option>
+                <option value="xMinYMin meet">xMinYMin meet</option>
+                <option value="none">none</option>
+            </select>
+            <span class="spacer"></span>
+            <button data-aspect="1">1:1</button>
+            <button data-aspect="1.7778">16:9</button>
+            <button data-aspect="1.5">3:2</button>
+            <button id="reset">重置</button>
+        </div>
+        <div class="canvas-wrap">
+            <svg class="canvas" id="shotSvg" viewBox="-480 -340 920 640"
+                preserveAspectRatio="xMidYMid meet" role="img" aria-label="viewBox 取景结果">
+                <!-- 「取景裁剪」：viewBox 只做映射，框外内容靠这层裁掉 -->
+                <defs>
+                    <clipPath id="shotClip">
+                        <rect id="shotClipRect" x="-480" y="-340" width="920" height="640"></rect>
+                    </clipPath>
+                </defs>
+                <use href="#worldContent" clip-path="url(#shotClip)"></use>
+            </svg>
+        </div>
+        <p class="note">
+            <code id="vbCode">…</code>
+            <span id="shotInfo">…</span>
+            <span><b>注：</b>viewBox 只做映射、不会裁到框外内容，所以这里加了一层 <code>clip-path</code> 才像取景器。</span>
+        </p>
+    </section>
+</main>
+
+<!-- 「世界内容」：两栏共用同一份定义，谁都不复制世界 -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+        <!-- 「细网格」：世界单位 100 -->
+        <pattern id="minorGrid" width="100" height="100" patternUnits="userSpaceOnUse">
+            <path d="M100 0H0V100" fill="none" stroke="#2e2e2e" stroke-width="1.4"></path>
+        </pattern>
+        <!-- 「粗网格」：世界单位 500 -->
+        <pattern id="majorGrid" width="500" height="500" patternUnits="userSpaceOnUse">
+            <path d="M500 0H0V500" fill="none" stroke="#3a3a3a" stroke-width="2.4"></path>
+        </pattern>
+
+        <!-- 「取景裁剪」：框外的世界内容不进右侧视口 -->
+        <g id="worldContent">
+            <!-- 「世界底图」：固定范围 -1000…1000 × -700…700 -->
+            <rect x="-1000" y="-700" width="2000" height="1400" fill="#1a1a1a"></rect>
+            <rect x="-1000" y="-700" width="2000" height="1400" fill="url(#minorGrid)"></rect>
+            <rect x="-1000" y="-700" width="2000" height="1400" fill="url(#majorGrid)"></rect>
+            <rect x="-1000" y="-700" width="2000" height="1400" fill="none" stroke="#3a3a3a" stroke-width="2.4"></rect>
+
+            <!-- 「坐标轴」：x = 0 与 y = 0 -->
+            <path d="M-1000 0H1000M0 -700V700" fill="none" stroke="#4a4a4a" stroke-width="2"></path>
+
+            <!-- 「地标：圆形」：非等比缩放时会被拉扁 -->
+            <circle cx="-290" cy="-40" r="165" fill="rgba(127, 184, 255, 0.06)" stroke="#7fb8ff" stroke-width="2"></circle>
+            <text x="-290" y="-30" text-anchor="middle" font-size="26" fill="#9cc8ff">圆形</text>
+            <text x="-290" y="2" text-anchor="middle" font-size="17" fill="#6f92b8">等比才不变形</text>
+
+            <!-- 「地标：矩形」：宽高比一眼可读 -->
+            <rect x="210" y="-330" width="420" height="260" rx="20" fill="rgba(123, 211, 155, 0.05)" stroke="#7bd39b" stroke-width="2"></rect>
+            <text x="420" y="-190" text-anchor="middle" font-size="26" fill="#a6e6bf">420 × 260</text>
+            <text x="420" y="-156" text-anchor="middle" font-size="17" fill="#6f9a80">矩形</text>
+
+            <!-- 「地标：45° 斜线」：拉伸时角度立刻变形 -->
+            <path d="M-850 450 L-390 -10" fill="none" stroke="#e0a458" stroke-width="2"></path>
+            <text x="-640" y="320" text-anchor="middle" font-size="20" fill="#c99a63">45° 斜线</text>
+
+            <!-- 「世界水印」 -->
+            <text x="0" y="600" text-anchor="middle" font-size="46" fill="#2e2e2e">世界坐标系 · 2000 × 1400</text>
+
+            <!-- 「刻度文字」：标在世界坐标的整数倍上 -->
+            <g font-size="20" fill="#6a6a6a" text-anchor="middle">
+                <text x="-800" y="30">-800</text>
+                <text x="-400" y="30">-400</text>
+                <text x="400" y="30">400</text>
+                <text x="800" y="30">800</text>
+                <text x="14" y="-400" dy="6" text-anchor="start">-400</text>
+                <text x="14" y="400" dy="6" text-anchor="start">400</text>
+                <text x="14" y="-14" text-anchor="start" fill="#8f8f8f">0,0</text>
+            </g>
+        </g>
+    </defs>
+</svg>
+
+<script>
+    // 「世界范围」：SVG 用户坐标，y 轴向下
+    const WORLD = { x: -1000, y: -700, w: 2000, h: 1400 };
+    const DEFAULT_BOX = { x: -480, y: -340, w: 920, h: 640 };
+    const MIN_W = 100;
+    const MIN_H = 80;
+    const HANDLE_PX = 7;
+
+    const worldSvg = document.getElementById('worldSvg');
+    const shotSvg = document.getElementById('shotSvg');
+    const frame = document.getElementById('frame');
+    const handles = Array.from(document.querySelectorAll('#frameLayer .handle'));
+    const parSelect = document.getElementById('par');
+    const hudBox = document.getElementById('hudBox');
+    const vbCode = document.getElementById('vbCode');
+    const shotInfo = document.getElementById('shotInfo');
+    const resetBtn = document.getElementById('reset');
+    const shotClipRect = document.getElementById('shotClipRect');
+
+    // 「取景框状态」：这 4 个数就是右侧 viewBox 的 4 个参数
+    const box = { ...DEFAULT_BOX };
+
+    const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+    const fmt = (v) => {
+        const r = Math.round(v * 10) / 10;
+        return String(Object.is(r, -0) ? 0 : r);
+    };
+
+    // 「手柄位置」：按方向取边或角的世界坐标
+    function handleXY(dir) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        const mx = dir.includes('w') ? box.x : dir.includes('e') ? box.x + box.w : cx;
+        const my = dir.includes('n') ? box.y : dir.includes('s') ? box.y + box.h : cy;
+        return [mx, my];
+    }
+
+    // 「适配说明」：按当前 preserveAspectRatio 算出等比倍率与留白 / 裁切量
+    function describeFit(vw, vh) {
+        const par = parSelect.value;
+        const sx = vw / box.w;
+        const sy = vh / box.h;
+        if (par === 'none') {
+            return `非等比 · 横向 ${sx.toFixed(2)}× / 纵向 ${sy.toFixed(2)}×`;
+        }
+        const cover = par.endsWith('slice');
+        const s = cover ? Math.max(sx, sy) : Math.min(sx, sy);
+        const extraX = vw - box.w * s;
+        const extraY = vh - box.h * s;
+        if (Math.abs(extraX) < 0.5 && Math.abs(extraY) < 0.5) {
+            return `等比 ${s.toFixed(2)}× · 正好铺满视口`;
+        }
+        const word = cover ? '裁切' : '留白';
+        const alignLeft = par.startsWith('xMin');
+        let where;
+        if (Math.abs(extraX) >= Math.abs(extraY)) {
+            if (cover) where = `左右各 ${(-extraX / 2).toFixed(0)}px`;
+            else where = alignLeft ? `右侧 ${extraX.toFixed(0)}px` : `左右各 ${(extraX / 2).toFixed(0)}px`;
+        } else {
+            if (cover) where = `上下各 ${(-extraY / 2).toFixed(0)}px`;
+            else where = alignLeft ? `下方 ${extraY.toFixed(0)}px` : `上下各 ${(extraY / 2).toFixed(0)}px`;
+        }
+        return `等比 ${s.toFixed(2)}× · ${word} ${where}`;
+    }
+
+    // 「渲染」：A 画框，B 只写 viewBox
+    function render() {
+        // 「取景框几何」
+        frame.setAttribute('x', fmt(box.x));
+        frame.setAttribute('y', fmt(box.y));
+        frame.setAttribute('width', fmt(box.w));
+        frame.setAttribute('height', fmt(box.h));
+
+        // 「手柄半径」：屏幕恒定 7px，换算成世界单位
+        const matrix = worldSvg.getScreenCTM();
+        const viewScale = matrix && matrix.a ? matrix.a : 0.4;
+        const r = HANDLE_PX / viewScale;
+        for (const handle of handles) {
+            const [hx, hy] = handleXY(handle.dataset.dir);
+            handle.setAttribute('cx', fmt(hx));
+            handle.setAttribute('cy', fmt(hy));
+            handle.setAttribute('r', fmt(r));
+        }
+
+        // 「B 面板」：viewBox 的 4 个数 = 取景框的 x / y / 宽 / 高
+        const vb = `${fmt(box.x)} ${fmt(box.y)} ${fmt(box.w)} ${fmt(box.h)}`;
+        shotSvg.setAttribute('viewBox', vb);
+        shotSvg.setAttribute('preserveAspectRatio', parSelect.value);
+        shotClipRect.setAttribute('x', fmt(box.x));
+        shotClipRect.setAttribute('y', fmt(box.y));
+        shotClipRect.setAttribute('width', fmt(box.w));
+        shotClipRect.setAttribute('height', fmt(box.h));
+
+        // 「读数」
+        hudBox.textContent = `${fmt(box.x)}, ${fmt(box.y)} · ${fmt(box.w)} × ${fmt(box.h)}`;
+        vbCode.textContent = `<svg viewBox="${vb}" preserveAspectRatio="${parSelect.value}">`;
+
+        const rect = shotSvg.getBoundingClientRect();
+        if (rect.width && rect.height) {
+            shotInfo.textContent = `视口 ${Math.round(rect.width)} × ${Math.round(rect.height)} · ${describeFit(rect.width, rect.height)}`;
+        }
+    }
+
+    // 「指针 → 世界坐标」：经过 SVG 自己的 CTM，自动吃掉居中留白
+    function worldPoint(event) {
+        const point = worldSvg.createSVGPoint();
+        point.x = event.clientX;
+        point.y = event.clientY;
+        const matrix = worldSvg.getScreenCTM();
+        return matrix ? point.matrixTransform(matrix.inverse()) : point;
+    }
+
+    let drag = null;
+
+    function beginDrag(event, dir) {
+        event.preventDefault();
+        event.stopPropagation();
+        drag = { dir, start: worldPoint(event), box: { ...box } };
+        worldSvg.setPointerCapture(event.pointerId);
+    }
+
+    frame.addEventListener('pointerdown', (event) => beginDrag(event, 'move'));
+    for (const handle of handles) {
+        handle.addEventListener('pointerdown', (event) => beginDrag(event, handle.dataset.dir));
+    }
+
+    worldSvg.addEventListener('pointermove', (event) => {
+        if (!drag) return;
+        const point = worldPoint(event);
+        const start = drag.box;
+
+        if (drag.dir === 'move') {
+            box.x = clamp(start.x + point.x - drag.start.x, WORLD.x, WORLD.x + WORLD.w - box.w);
+            box.y = clamp(start.y + point.y - drag.start.y, WORLD.y, WORLD.y + WORLD.h - box.h);
+        } else {
+            // 「拖西边 / 东边」：另一边固定
+            if (drag.dir.includes('w')) {
+                const right = start.x + start.w;
+                box.x = clamp(point.x, WORLD.x, right - MIN_W);
+                box.w = right - box.x;
+            } else if (drag.dir.includes('e')) {
+                const right = clamp(point.x, start.x + MIN_W, WORLD.x + WORLD.w);
+                box.x = start.x;
+                box.w = right - start.x;
+            }
+            // 「拖北边 / 南边」：另一边固定
+            if (drag.dir.includes('n')) {
+                const bottom = start.y + start.h;
+                box.y = clamp(point.y, WORLD.y, bottom - MIN_H);
+                box.h = bottom - box.y;
+            } else if (drag.dir.includes('s')) {
+                const bottom = clamp(point.y, start.y + MIN_H, WORLD.y + WORLD.h);
+                box.y = start.y;
+                box.h = bottom - start.y;
+            }
+        }
+        render();
+    });
+
+    function endDrag(event) {
+        if (!drag) return;
+        drag = null;
+        if (worldSvg.hasPointerCapture(event.pointerId)) {
+            worldSvg.releasePointerCapture(event.pointerId);
+        }
+        render();
+    }
+    worldSvg.addEventListener('pointerup', endDrag);
+    worldSvg.addEventListener('pointercancel', endDrag);
+
+    // 「预设比例」：以当前中心改宽高，方便看出 meet / slice 的差别
+    for (const button of document.querySelectorAll('[data-aspect]')) {
+        button.addEventListener('click', () => {
+            const aspect = Number(button.dataset.aspect);
+            const cx = box.x + box.w / 2;
+            const cy = box.y + box.h / 2;
+            let w = box.w;
+            let h = w / aspect;
+            if (h > WORLD.h) { h = WORLD.h; w = h * aspect; }
+            if (w > WORLD.w) { w = WORLD.w; h = w / aspect; }
+            box.w = w;
+            box.h = h;
+            box.x = clamp(cx - w / 2, WORLD.x, WORLD.x + WORLD.w - w);
+            box.y = clamp(cy - h / 2, WORLD.y, WORLD.y + WORLD.h - h);
+            render();
+        });
+    }
+
+    parSelect.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+        Object.assign(box, DEFAULT_BOX);
+        parSelect.value = 'xMidYMid meet';
+        render();
+    });
+
+    // 「窗口尺寸」：手柄半径与视口读数都依赖画布像素尺寸
+    new ResizeObserver(render).observe(worldSvg);
+    new ResizeObserver(render).observe(shotSvg);
+    requestAnimationFrame(render);
+</script>
+</body>
+</html>

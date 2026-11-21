@@ -30,3 +30,16 @@
 | hover 样式 / 悬停 / 媒体查询 / 窄屏样式 / @media | [src/steps/](../../src/steps/) 各页 `<head>` 的 `<style>` |
 | A 屏幕空间 / B 世界空间对照 | [src/steps/index.html](../../src/steps/index.html) 各步骤页 |
 | 两套写法取舍 | [src/steps/index.html](../../src/steps/index.html) 末尾对比表 |
+
+## viewBox 取景实验
+
+| 说法 | 位置 |
+| --- | --- |
+| 取景框 / 取景 / viewBox 取景 | [src/viewbox.html](../../src/viewbox.html) `#frame`、`render()` |
+| 拖取景框 / 移动框 | [src/viewbox.html](../../src/viewbox.html) `beginDrag()`、`pointermove` |
+| 改尺寸 / 四边 / 四角 | [src/viewbox.html](../../src/viewbox.html) `.handle`、`data-dir` |
+| 固定世界 / 世界内容 | [src/viewbox.html](../../src/viewbox.html) `#worldContent` |
+| 取景裁剪 / 框外裁掉 | [src/viewbox.html](../../src/viewbox.html) `#shotClip`、`#shotClipRect` |
+| preserveAspectRatio / meet / slice / none | [src/viewbox.html](../../src/viewbox.html) `#par`、`render()` |
+| 留白 / 裁切 / 非等比 | [src/viewbox.html](../../src/viewbox.html) `describeFit()` |
+| 比例预设 / 1:1 / 16:9 / 3:2 | [src/viewbox.html](../../src/viewbox.html) `[data-aspect]` |
