@@ -26,6 +26,7 @@
 | 说法 | 位置 |
 | --- | --- |
 | 渐进版本 / 教程 / 分步实现 / step 01a–06 | [src/steps/index.html](../../src/steps/index.html)、[docs/features/svg-steps.md](../features/svg-steps.md) |
-| 样式内联 / 元素 style 属性 / 去掉 style 块 | [src/steps/](../../src/steps/) 8 个步骤页 |
+| 样式内联 / 元素 style 属性 | [src/steps/](../../src/steps/) 各步骤页元素 `style` 属性 |
+| hover 样式 / 悬停 / 媒体查询 / 窄屏样式 / @media | [src/steps/](../../src/steps/) 各页 `<head>` 的 `<style>` |
 | A 屏幕空间 / B 世界空间对照 | [src/steps/index.html](../../src/steps/index.html) 各步骤页 |
 | 两套写法取舍 | [src/steps/index.html](../../src/steps/index.html) 末尾对比表 |

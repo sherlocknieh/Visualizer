@@ -4,6 +4,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" style="box-sizing: border-box;">
 <title style="box-sizing: border-box;">03 · 滚轮缩放 · SVG 画布渐进实现</title>
 
+<style>
+    /* 「悬停样式」：:hover 不能内联，统一放这里 */
+    header .back { color: rgb(154, 154, 154); border: 1px solid rgb(51, 51, 51); }
+    header .back:hover { color: #ffffff; border-color: #4a4a4a; }
+    .zoombar button { background: transparent; color: rgb(201, 201, 201); }
+    .zoombar button:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+
+    /* 「宽屏布局」：两栏并排，窄屏规则要能覆盖它 */
+    main { grid-template-columns: 1fr 1fr; }
+    /* 「窄屏样式」：@media 不能内联 */
+    @media (max-width: 900px) {
+        main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+        header p { display: none; }
+    }
+</style>
 </head>
 <body style="box-sizing: border-box; height: 100%; margin: 0px; overflow: hidden; background: var(--bg); color: rgb(214, 214, 214); font-family: Inter, &quot;SF Pro Text&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">
 
@@ -13,10 +28,10 @@
         <h1 style="box-sizing: border-box; margin: 0px; font-size: 15px; font-weight: 600;">滚轮缩放</h1>
         <p style="box-sizing: border-box; margin: 2px 0px 0px; font-size: 11.5px; color: rgb(138, 138, 138);">缩放只改倍率：A 把世界步长换算成屏幕距离，B 把倍率交给 transform。</p>
     </div>
-    <a class="back" href="./index.html" style="box-sizing: border-box; margin-left: auto; font-size: 12px; color: rgb(154, 154, 154); text-decoration: none; border: 1px solid rgb(51, 51, 51); border-radius: 6px; padding: 6px 10px;">返回目录</a>
+    <a class="back" href="./index.html" style="box-sizing: border-box; margin-left: auto; font-size: 12px; text-decoration: none; border-radius: 6px; padding: 6px 10px;">返回目录</a>
 </header>
 
-<main style="box-sizing: border-box; height: calc(100% - 64px); display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px;">
+<main style="box-sizing: border-box; height: calc(100% - 64px); display: grid; gap: 12px; padding: 12px;">
     <!-- 「A 面板」：网格直接画在屏幕坐标上 -->
     <section class="panel" style="box-sizing: border-box; min-width: 0px; min-height: 0px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
         <div class="panel-head" style="box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
@@ -29,9 +44,9 @@
             </svg>
             <div class="hud" style="box-sizing: border-box; position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 9px; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; font: 500 11px / 1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(143, 143, 143); pointer-events: none;"><span style="box-sizing: border-box;">缩放</span><b id="aZoom" style="box-sizing: border-box; min-width: 38px; color: rgb(226, 226, 226); font-weight: 600;">100%</b></div>
             <div class="zoombar" style="box-sizing: border-box; position: absolute; right: 12px; bottom: 12px; display: flex; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; overflow: hidden;">
-                <button type="button" id="aOut" aria-label="缩小" style="box-sizing: border-box; appearance: none; border: 0px; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">−</button>
-                <button type="button" id="aReset" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">复位</button>
-                <button type="button" id="aIn" aria-label="放大" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">+</button>
+                <button type="button" id="aOut" aria-label="缩小" style="box-sizing: border-box; appearance: none; border: 0px; font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">−</button>
+                <button type="button" id="aReset" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">复位</button>
+                <button type="button" id="aIn" aria-label="放大" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">+</button>
             </div>
         </div>
         <p class="note" style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;"><b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">缩放后：</b>步长随倍率换挡（50 → 20 → 100…），线位仍由屏幕坐标算出；1px 线宽天然不变。</p>
@@ -51,9 +66,9 @@
             </svg>
             <div class="hud" style="box-sizing: border-box; position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 9px; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; font: 500 11px / 1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(143, 143, 143); pointer-events: none;"><span style="box-sizing: border-box;">缩放</span><b id="bZoom" style="box-sizing: border-box; min-width: 38px; color: rgb(226, 226, 226); font-weight: 600;">100%</b></div>
             <div class="zoombar" style="box-sizing: border-box; position: absolute; right: 12px; bottom: 12px; display: flex; background: rgba(30, 30, 30, 0.9); border: 1px solid rgb(56, 56, 56); border-radius: 7px; overflow: hidden;">
-                <button type="button" id="bOut" aria-label="缩小" style="box-sizing: border-box; appearance: none; border: 0px; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">−</button>
-                <button type="button" id="bReset" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">复位</button>
-                <button type="button" id="bIn" aria-label="放大" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; background: transparent; color: rgb(201, 201, 201); font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">+</button>
+                <button type="button" id="bOut" aria-label="缩小" style="box-sizing: border-box; appearance: none; border: 0px; font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">−</button>
+                <button type="button" id="bReset" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">复位</button>
+                <button type="button" id="bIn" aria-label="放大" style="box-sizing: border-box; appearance: none; border-width: 0px 0px 0px 1px; border-style: none none none solid; border-color: currentcolor currentcolor currentcolor rgb(56, 56, 56); border-image: none; font-family: inherit; font-size: 12px; font-weight: 500; height: 28px; min-width: 28px; padding: 0px 7px; cursor: pointer;">+</button>
             </div>
         </div>
         <p class="note" style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;"><b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">缩放后：</b>倍率写进 <code style="box-sizing: border-box;">transform</code>，世界线坐标照旧；线宽靠 <code style="box-sizing: border-box;">non-scaling-stroke</code> 抵消缩放。</p>
@@ -291,59 +306,4 @@
         window.addEventListener('resize', draw);
         draw();
     })();
-
-// 「悬停样式」：原 :hover 规则改为内联样式切换
-        (() => {
-            const rules = [{"selector":"header .back","decls":{"color":"#ffffff","border-color":"#4a4a4a"}},{"selector":".zoombar button","decls":{"background":"rgba(255, 255, 255, 0.07)","color":"#ffffff"}}];
-            for (const rule of rules) {
-                for (const el of document.querySelectorAll(rule.selector)) {
-                    let saved = {};
-                    el.addEventListener('mouseenter', () => {
-                        saved = {};
-                        for (const prop of Object.keys(rule.decls)) saved[prop] = el.style.getPropertyValue(prop);
-                        for (const [prop, value] of Object.entries(rule.decls)) el.style.setProperty(prop, value);
-                    });
-                    el.addEventListener('mouseleave', () => {
-                        for (const prop of Object.keys(rule.decls)) {
-                            if (saved[prop]) el.style.setProperty(prop, saved[prop]);
-                            else el.style.removeProperty(prop);
-                        }
-                    });
-                }
-            }
-        })();
-
-        // 「窄屏样式」：原 @media (max-width: 900px) 规则改为内联样式同步
-        (() => {
-            const mq = matchMedia("(max-width: 900px)");
-            const rules = [{"selector":"main","decls":{"grid-template-columns":"1fr","grid-template-rows":"1fr 1fr"}},{"selector":"header p","decls":{"display":"none"}}];
-            const base = new Map();
-            for (const { selector, decls } of rules) {
-                for (const el of document.querySelectorAll(selector)) {
-                    const map = {};
-                    for (const prop of Object.keys(decls)) {
-                        const value = el.style.getPropertyValue(prop);
-                        if (value) map[prop] = value;
-                    }
-                    base.set(el, map);
-                }
-            }
-            function apply() {
-                for (const { selector, decls } of rules) {
-                    for (const el of document.querySelectorAll(selector)) {
-                        for (const [prop, value] of Object.entries(decls)) {
-                            if (mq.matches) {
-                                el.style.setProperty(prop, value);
-                            } else {
-                                const original = base.get(el) && base.get(el)[prop];
-                                if (original) el.style.setProperty(prop, original);
-                                else el.style.removeProperty(prop);
-                            }
-                        }
-                    }
-                }
-            }
-            mq.addEventListener('change', apply);
-            apply();
-        })();
 </script></body></html>
