@@ -1,158 +1,214 @@
 <!DOCTYPE html>
-<html lang="zh-CN" style="--bg: #161616; --panel: #1d1d1d; --panel-head: #191919; --border: #2c2c2c; --grid-minor: #2f2f2f; --grid-major: #363636; --axis: #4a4a4a; --label: #909090; box-sizing: border-box; height: 100%;"><head style="box-sizing: border-box;">
-<meta charset="UTF-8" style="box-sizing: border-box;">
-<meta name="viewport" content="width=device-width, initial-scale=1.0" style="box-sizing: border-box;">
-<title style="box-sizing: border-box;">01c · 网格线 · SVG 画布渐进实现</title>
+<html lang="zh-CN"
+    style="--bg: #161616; --panel: #1d1d1d; --panel-head: #191919; --border: #2c2c2c; --grid-minor: #2f2f2f; --grid-major: #363636; --axis: #4a4a4a; --label: #909090; box-sizing: border-box; height: 100%;">
 
-<style>
-    /* 「悬停样式」：:hover 不能内联，统一放这里 */
-    header .back { color: rgb(154, 154, 154); border: 1px solid rgb(51, 51, 51); }
-    header .back:hover { color: #ffffff; border-color: #4a4a4a; }
+<head style="box-sizing: border-box;">
+    <meta charset="UTF-8" style="box-sizing: border-box;">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" style="box-sizing: border-box;">
+    <title style="box-sizing: border-box;">01c · 网格线 · SVG 画布渐进实现</title>
 
-    /* 「宽屏布局」：两栏并排，窄屏规则要能覆盖它 */
-    main { grid-template-columns: 1fr 1fr; }
-    /* 「窄屏样式」：@media 不能内联 */
-    @media (max-width: 900px) {
-        main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-        header p { display: none; }
-    }
-</style>
+    <style>
+        /* 「悬停样式」：:hover 不能内联，统一放这里 */
+        header .back {
+            color: rgb(154, 154, 154);
+            border: 1px solid rgb(51, 51, 51);
+        }
+
+        header .back:hover {
+            color: #ffffff;
+            border-color: #4a4a4a;
+        }
+
+        /* 「宽屏布局」：两栏并排，窄屏规则要能覆盖它 */
+        main {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        /* 「窄屏样式」：@media 不能内联 */
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 1fr;
+            }
+
+            header p {
+                display: none;
+            }
+        }
+    </style>
 </head>
-<body style="box-sizing: border-box; height: 100%; margin: 0px; overflow: hidden; background: var(--bg); color: rgb(214, 214, 214); font-family: Inter, &quot;SF Pro Text&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">
 
-<header style="box-sizing: border-box; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0px 18px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
-    <span class="step" style="box-sizing: border-box; font: 600 11px / 1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(154, 154, 154); border: 1px solid rgb(51, 51, 51); border-radius: 6px; padding: 6px 8px; letter-spacing: 0.04em;">01c / 06</span>
-    <div style="box-sizing: border-box;">
-        <h1 style="box-sizing: border-box; margin: 0px; font-size: 15px; font-weight: 600;">网格线</h1>
-        <p style="box-sizing: border-box; margin: 2px 0px 0px; font-size: 11.5px; color: rgb(138, 138, 138);">在原点之外铺满网格：A 直接算屏幕线位，B 把线写在世界坐标里。</p>
-    </div>
-    <a class="back" href="./index.html" style="box-sizing: border-box; margin-left: auto; font-size: 12px; text-decoration: none; border-radius: 6px; padding: 6px 10px;">返回目录</a>
-</header>
+<body
+    style="box-sizing: border-box; height: 100%; margin: 0px; overflow: hidden; background: var(--bg); color: rgb(214, 214, 214); font-family: Inter, &quot;SF Pro Text&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">
 
-<main style="box-sizing: border-box; height: calc(100% - 64px); display: grid; gap: 12px; padding: 12px;">
-    <!-- 「A 面板」：网格直接画在屏幕坐标上 -->
-    <section class="panel" style="box-sizing: border-box; min-width: 0px; min-height: 0px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
-        <div class="panel-head" style="box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
-            <span class="tag a" style="box-sizing: border-box; font: 600 10.5px / 1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; color: rgb(127, 184, 255); background: rgba(88, 166, 255, 0.12);">A · 屏幕空间</span>
-            <span class="panel-sub" style="box-sizing: border-box; font-size: 11.5px; color: rgb(138, 138, 138);">线条坐标 = 屏幕像素</span>
+    <header
+        style="box-sizing: border-box; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0px 18px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
+        <span class="step"
+            style="box-sizing: border-box; font: 600 11px / 1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(154, 154, 154); border: 1px solid rgb(51, 51, 51); border-radius: 6px; padding: 6px 8px; letter-spacing: 0.04em;">01c
+            / 06</span>
+        <div style="box-sizing: border-box;">
+            <h1 style="box-sizing: border-box; margin: 0px; font-size: 15px; font-weight: 600;">网格线</h1>
+            <p style="box-sizing: border-box; margin: 2px 0px 0px; font-size: 11.5px; color: rgb(138, 138, 138);">
+                在原点之外铺满网格：A 直接算屏幕线位，B 把线写在世界坐标里。</p>
         </div>
-        <div class="canvas-wrap" style="box-sizing: border-box; position: relative; flex: 1 1 0%; min-height: 0px;">
-            <svg class="canvas" id="aCanvas" role="img" aria-label="屏幕空间网格" style="box-sizing: border-box; position: absolute; inset: 0px; width: 100%; height: 100%; display: block; user-select: none; touch-action: none;">
-                <g id="aGrid" class="pointer-none" style="box-sizing: border-box; pointer-events: none;"></g>
-            </svg>
-        </div>
-        <p class="note" style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;"><b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">写法：</b>先算出原点在屏幕上的位置，再按 50px 间距逐条写 <code style="box-sizing: border-box;">M x 0 V h</code>。视图一变，所有线的坐标都要重算。</p>
-    </section>
+        <a class="back" href="./index.html"
+            style="box-sizing: border-box; margin-left: auto; font-size: 12px; text-decoration: none; border-radius: 6px; padding: 6px 10px;">返回目录</a>
+    </header>
 
-    <!-- 「B 面板」：网格画在世界坐标，由 transform 映射 -->
-    <section class="panel" style="box-sizing: border-box; min-width: 0px; min-height: 0px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
-        <div class="panel-head" style="box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
-            <span class="tag b" style="box-sizing: border-box; font: 600 10.5px / 1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; color: rgb(123, 211, 155); background: rgba(110, 207, 151, 0.12);">B · 世界空间</span>
-            <span class="panel-sub" style="box-sizing: border-box; font-size: 11.5px; color: rgb(138, 138, 138);">线条坐标 = 世界单位</span>
-        </div>
-        <div class="canvas-wrap" style="box-sizing: border-box; position: relative; flex: 1 1 0%; min-height: 0px;">
-            <svg class="canvas" id="bCanvas" role="img" aria-label="世界空间网格" style="box-sizing: border-box; position: absolute; inset: 0px; width: 100%; height: 100%; display: block; user-select: none; touch-action: none;">
-                <g id="bWorld" style="box-sizing: border-box;">
-                    <g id="bGrid" class="pointer-none" style="box-sizing: border-box; pointer-events: none;"></g>
-                </g>
-            </svg>
-        </div>
-        <p class="note" style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;"><b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">写法：</b>线的坐标只写 0、50、100…，统一放进 <code style="box-sizing: border-box;">&lt;g transform&gt;</code>。改视图时只换 transform，线的数据不变。</p>
-    </section>
-</main>
+    <main style="box-sizing: border-box; height: calc(100% - 64px); display: grid; gap: 12px; padding: 12px;">
+        <!-- 「A 面板」：网格直接画在屏幕坐标上 -->
+        <section class="panel"
+            style="box-sizing: border-box; min-width: 0px; min-height: 0px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
+            <div class="panel-head"
+                style="box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
+                <span class="tag a"
+                    style="box-sizing: border-box; font: 600 10.5px / 1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; color: rgb(127, 184, 255); background: rgba(88, 166, 255, 0.12);">A
+                    · 屏幕空间</span>
+                <span class="panel-sub"
+                    style="box-sizing: border-box; font-size: 11.5px; color: rgb(138, 138, 138);">线条坐标 = 屏幕像素</span>
+            </div>
+            <div class="canvas-wrap" style="box-sizing: border-box; position: relative; flex: 1 1 0%; min-height: 0px;">
+                <svg class="canvas" id="aCanvas" role="img" aria-label="屏幕空间网格"
+                    style="box-sizing: border-box; position: absolute; inset: 0px; width: 100%; height: 100%; display: block; user-select: none; touch-action: none;">
+                    <g id="aGrid" class="pointer-none" style="box-sizing: border-box; pointer-events: none;"></g>
+                </svg>
+            </div>
+            <p class="note"
+                style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;">
+                <b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">写法：</b>先算出原点在屏幕上的位置，再按
+                50px 间距逐条写 <code style="box-sizing: border-box;">M x 0 V h</code>。视图一变，所有线的坐标都要重算。</p>
+        </section>
 
-<script>
-    // 本步用固定步长，先把「线画在哪个坐标系」看清
-    const MINOR = 50;
-    const MAJOR = 200;
+        <!-- 「B 面板」：网格画在世界坐标，由 transform 映射 -->
+        <section class="panel"
+            style="box-sizing: border-box; min-width: 0px; min-height: 0px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
+            <div class="panel-head"
+                style="box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel-head); border-bottom: 1px solid var(--border);">
+                <span class="tag b"
+                    style="box-sizing: border-box; font: 600 10.5px / 1 ui-monospace, monospace; padding: 4px 6px; border-radius: 5px; color: rgb(123, 211, 155); background: rgba(110, 207, 151, 0.12);">B
+                    · 世界空间</span>
+                <span class="panel-sub"
+                    style="box-sizing: border-box; font-size: 11.5px; color: rgb(138, 138, 138);">线条坐标 = 世界单位</span>
+            </div>
+            <div class="canvas-wrap" style="box-sizing: border-box; position: relative; flex: 1 1 0%; min-height: 0px;">
+                <!-- 画布容器 -->
+                <svg class="canvas" id="bCanvas" role="img" aria-label="世界空间网格"
+                    style="box-sizing: border-box; position: absolute; inset: 0px; width: 100%; height: 100%; display: block; user-select: none; touch-action: none;">
+                    <!-- 世界坐标系 -->
+                    <g id="bWorld" style="box-sizing: border-box;">
+                        <!-- 网格线容器 -->
+                        <g id="bGrid" class="pointer-none" style="box-sizing: border-box; pointer-events: none;"></g>
+                    </g>
+                </svg>
+            </div>
+            <p class="note"
+                style="box-sizing: border-box; margin: 0px; padding: 9px 14px 10px; background: rgb(26, 26, 26); border-top: 1px solid var(--border); color: rgb(129, 129, 129); font-size: 11px; line-height: 1.55;">
+                <b style="box-sizing: border-box; color: rgb(185, 185, 185); font-weight: 600;">写法：</b>线的坐标只写
+                0、50、100…，统一放进 <code style="box-sizing: border-box;">&lt;g transform&gt;</code>。改视图时只换 transform，线的数据不变。
+            </p>
+        </section>
+    </main>
 
-    // 「A 面板」屏幕空间网格
-    (() => {
-        const svg = document.getElementById('aCanvas');
-        const grid = document.getElementById('aGrid');
+    <script>
+        // 本步用固定步长，先把「线画在哪个坐标系」看清
+        const MINOR = 50;
 
-        function draw() {
-            const rect = svg.getBoundingClientRect();
-            const w = rect.width;
-            const h = rect.height;
-            // 原点固定在视口 42% / 55% 处
-            const originX = w * 0.42;
-            const originY = h * 0.55;
+        // 「A 面板」屏幕空间网格
+        (() => {
+            const svg = document.getElementById('aCanvas');
+            const grid = document.getElementById('aGrid');
 
-            let minorD = '';
-            let majorD = '';
-            // 屏幕坐标直接算：线位 = 原点 + 世界值
-            for (let i = Math.ceil(-originX / MINOR); originX + i * MINOR <= w; i++) {
-                if (i === 0) continue;
-                const x = originX + i * MINOR;
-                if (i % 4 === 0) majorD += `M${x} 0V${h}`;
-                else minorD += `M${x} 0V${h}`;
+            function draw() {
+                const rect = svg.getBoundingClientRect();
+                const w = rect.width;
+                const h = rect.height;
+                // 原点固定在视口 50% / 50% 处
+                const originX = w * 0.5;
+                const originY = h * 0.5;
+
+                let minorD = '';    // 小网格线容器
+                let majorD = '';    // 大网格线容器
+                let axisD = '';     // 中心十字轴线容器
+                // 屏幕坐标直接算：线位 = 原点 + 世界值
+                // 添加竖直线
+                for (let i = Math.ceil(-originX / MINOR); originX + i * MINOR <= w; i++) {
+                    if (i === 0) axisD += `M${originX} 0V${h}`; // 中轴线
+                    const x = originX + i * MINOR;              // 第 i 条线的x坐标
+                    if (i % 4 === 0) majorD += `M${x} 0V${h}`;  // 每 4 条画一条大线
+                    else minorD += `M${x} 0V${h}`;              // 小线
+                }
+                // 生成水平线
+                for (let j = Math.ceil(-originY / MINOR); originY + j * MINOR <= h; j++) {
+                    if (j === 0) axisD += `M0 ${originY}H${w}`; // 中轴线
+                    const y = originY + j * MINOR;
+                    if (j % 4 === 0) majorD += `M0 ${y}H${w}`;
+                    else minorD += `M0 ${y}H${w}`;
+                }
+                grid.innerHTML = '';
+                // 中心十字轴线
+                grid.innerHTML += `<path style="stroke:var(--axis);fill:none;stroke-width:1" d="${axisD}"/>`;
+                // 画大网格线
+                grid.innerHTML += `<path style="stroke:var(--grid-major);fill:none;stroke-width:1" d="${majorD}"/>`;
+                // 画小网格线
+                grid.innerHTML += `<path style="stroke:var(--grid-minor);fill:none;stroke-width:1" d="${minorD}"/>`
             }
-            for (let j = Math.ceil(-originY / MINOR); originY + j * MINOR <= h; j++) {
-                if (j === 0) continue;
-                const y = originY + j * MINOR;
-                if (j % 4 === 0) majorD += `M0 ${y}H${w}`;
-                else minorD += `M0 ${y}H${w}`;
-            }
 
-            grid.innerHTML = `
+            window.addEventListener('resize', draw);
+            draw();
+        })();
+
+        // 「B 面板」世界空间网格
+        (() => {
+            const svg = document.getElementById('bCanvas');
+            const world = document.getElementById('bWorld');
+            const grid = document.getElementById('bGrid');
+            const view = { x: 0, y: 0, ready: false };
+
+            function draw() {
+                const rect = svg.getBoundingClientRect();
+                const w = rect.width;
+                const h = rect.height;
+                if (!view.ready) {
+                    view.x = w * 0.5;  
+                    view.y = h * 0.5;
+                    view.ready = true;
+                }
+                // 把 world 坐标系原点移动到 svg 视口中心，不进行缩放
+                world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(1)`);
+
+                // 只画可见世界范围；屏幕映射交给浏览器
+                const left = -view.x;
+                const right = w - view.x;
+                const top = -view.y;
+                const bottom = h - view.y;
+
+                let minorD = '';
+                let majorD = '';
+                let axisD = '';
+                for (let i = Math.ceil(left / MINOR); i * MINOR <= right; i++) {
+                    if (i === 0) axisD += `M0 ${top}V${bottom}`;
+                    const x = i * MINOR;
+                    if (i % 4 === 0) majorD += `M${x} ${top}V${bottom}`;
+                    else minorD += `M${x} ${top}V${bottom}`;
+                }
+                for (let j = Math.ceil(top / MINOR); j * MINOR <= bottom; j++) {
+                    if (j === 0) axisD += `M${left} 0H${right}`;
+                    const y = j * MINOR;
+                    if (j % 4 === 0) majorD += `M${left} ${y}H${right}`;
+                    else minorD += `M${left} ${y}H${right}`;
+                }
+
+                grid.innerHTML = `
                 <path style="stroke:var(--grid-minor);fill:none;stroke-width:1" d="${minorD}"/>
                 <path style="stroke:var(--grid-major);fill:none;stroke-width:1" d="${majorD}"/>
-                <path style="stroke:var(--axis);fill:none;stroke-width:1" d="M${originX} 0V${h}M0 ${originY}H${w}"/>
+                <path style="stroke:var(--axis);fill:none;stroke-width:1" d="${axisD}"/>
             `;
-        }
-
-        window.addEventListener('resize', draw);
-        draw();
-    })();
-
-    // 「B 面板」世界空间网格
-    (() => {
-        const svg = document.getElementById('bCanvas');
-        const world = document.getElementById('bWorld');
-        const grid = document.getElementById('bGrid');
-        const view = { x: 0, y: 0, ready: false };
-
-        function draw() {
-            const rect = svg.getBoundingClientRect();
-            const w = rect.width;
-            const h = rect.height;
-            if (!view.ready) {
-                view.x = w * 0.42;
-                view.y = h * 0.55;
-                view.ready = true;
-            }
-            world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(1)`);
-
-            // 只画可见世界范围；屏幕映射交给浏览器
-            const left = -view.x;
-            const right = w - view.x;
-            const top = -view.y;
-            const bottom = h - view.y;
-
-            let minorD = '';
-            let majorD = '';
-            for (let i = Math.ceil(left / MINOR); i * MINOR <= right; i++) {
-                if (i === 0) continue;
-                const x = i * MINOR;
-                if (i % 4 === 0) majorD += `M${x} ${top}V${bottom}`;
-                else minorD += `M${x} ${top}V${bottom}`;
-            }
-            for (let j = Math.ceil(top / MINOR); j * MINOR <= bottom; j++) {
-                if (j === 0) continue;
-                const y = j * MINOR;
-                if (j % 4 === 0) majorD += `M${left} ${y}H${right}`;
-                else minorD += `M${left} ${y}H${right}`;
             }
 
-            grid.innerHTML = `
-                <path style="stroke:var(--grid-minor);fill:none;stroke-width:1" d="${minorD}"/>
-                <path style="stroke:var(--grid-major);fill:none;stroke-width:1" d="${majorD}"/>
-                <path style="stroke:var(--axis);fill:none;stroke-width:1" d="M${left} 0H${right}M0 ${top}V${bottom}"/>
-            `;
-        }
+            window.addEventListener('resize', draw);
+            draw();
+        })();
+    </script>
+</body>
 
-        window.addEventListener('resize', draw);
-        draw();
-    })();
-</script></body></html>
+</html>

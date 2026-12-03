@@ -113,13 +113,13 @@
             for (let i = Math.ceil(-view.x / MINOR); view.x + i * MINOR <= w; i++) {
                 if (i === 0) continue;
                 const x = view.x + i * MINOR;
-                if (i % 4 === 0) majorD += `M${x} 0V${h}`;
+                if (i % (MAJOR / MINOR) === 0) majorD += `M${x} 0V${h}`;
                 else minorD += `M${x} 0V${h}`;
             }
             for (let j = Math.ceil(-view.y / MINOR); view.y + j * MINOR <= h; j++) {
                 if (j === 0) continue;
                 const y = view.y + j * MINOR;
-                if (j % 4 === 0) majorD += `M0 ${y}H${w}`;
+                if (j % (MAJOR / MINOR) === 0) majorD += `M0 ${y}H${w}`;
                 else minorD += `M0 ${y}H${w}`;
             }
 
@@ -163,13 +163,13 @@
             for (let i = Math.ceil(left / MINOR); i * MINOR <= right; i++) {
                 if (i === 0) continue;
                 const x = i * MINOR;
-                if (i % 4 === 0) majorD += `M${x} ${top}V${bottom}`;
+                if (i % (MAJOR / MINOR) === 0) majorD += `M${x} ${top}V${bottom}`;
                 else minorD += `M${x} ${top}V${bottom}`;
             }
             for (let j = Math.ceil(top / MINOR); j * MINOR <= bottom; j++) {
                 if (j === 0) continue;
                 const y = j * MINOR;
-                if (j % 4 === 0) majorD += `M${left} ${y}H${right}`;
+                if (j % (MAJOR / MINOR) === 0) majorD += `M${left} ${y}H${right}`;
                 else minorD += `M${left} ${y}H${right}`;
             }
 
